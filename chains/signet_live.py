@@ -64,6 +64,7 @@ class LiveSignet:
         self.public = {name: _ok(cli("keygen", "--keys-dir", str(self.keys_dir), key_id), "keygen").strip()
                        for name, key_id in self.ids.items()}
         self.config = self.root / "config.json"
+        self.trust = self.root / "trust.json"  # the checker's memory of accepted registries (signet.trust)
         self.write_config()
         self.proc: Optional[subprocess.Popen] = None
         self.stderr: List[str] = []
@@ -124,10 +125,17 @@ class LiveSignet:
         return out.read_bytes()
 
     def verifier(self, purpose: str, registry: bytes, *, min_version: int = 1) -> Callable[[bytes, bytes], bool]:
-        """A checker's `verify`, from the registry checked against the root key pinned here (never one in the file)."""
+        """A checker's `verify`, from the registry checked against the root key pinned here (never one in the file) and
+        through this checker's memory (`signet.trust.TrustStore`, one file per LiveSignet): a registry older than one
+        already accepted (rollback), a second registry for an accepted version (fork) or a revoked key brought back
+        (resurrection) is refused, and an accepted one moves the memory forward."""
         from signet.registry import load_registry
+        from signet.trust import TrustStore
         from signet.verify import verifier
-        return verifier(load_registry(registry, self.public["root"], min_version=min_version), purpose)
+        load_registry(registry, self.public["root"], min_version=min_version)
+        store = TrustStore(self.trust, self.public["root"]) if self.trust.exists() \
+            else TrustStore.create(self.trust, self.public["root"])
+        return verifier(store.load(registry), purpose)
 
     def log_lines(self) -> List[dict]:
         return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]

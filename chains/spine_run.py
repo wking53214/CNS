@@ -1519,6 +1519,18 @@ def a_key_revoked_in_the_next_registry_is_refused_by_beta() -> List[str]:
                        state=lambda: engine.state_store.snapshot("patient_1"), catch=(LockResultSignatureError,))
 
 
+def an_older_registry_after_a_newer_one_is_refused() -> List[str]:
+    """A checker that accepted version 2 (zeta's key revoked) is then handed version 1, where the key is still current.
+    Its memory (signet.trust) refuses the rollback, so no checker is built from the older registry and the revoked key
+    stays revoked for it."""
+    with signet_live.LiveSignet() as live:
+        first = live.registry("registry-1.json")
+        second = live.registry("registry-2.json", "--previous", str(live.root / "registry-1.json"),
+                               "--root-key", live.public["root"], "--revoke", live.ids["zeta"])
+        live.verifier(signet_live.ZETA, second)
+        return refused(lambda: live.verifier(signet_live.ZETA, first))
+
+
 def zetas_key_at_signet_cannot_sign_a_delta_receipt() -> List[str]:
     """A caller asks signet to sign delta's receipt under zeta's purpose. signet refuses (the bytes do not start with zeta's
     label), so one key never signs for another purpose, whatever the caller asks."""
@@ -3566,6 +3578,9 @@ SCENARIOS: List[Tuple[str, Callable[[], List[str]], Expect]] = [
     ("signet: a key revoked in the next registry is refused by beta", a_key_revoked_in_the_next_registry_is_refused_by_beta,
      Expect("refused", required=("a lock result signature checker is plugged in and lock result(s) failed it",),
             raises=("LockResultSignatureError",))),
+    ("signet: an older registry after a newer one is refused by the checker's memory",
+     an_older_registry_after_a_newer_one_is_refused,
+     Expect("refused", required=("older than version 2",), raises=("RegistryError",))),
     ("signet: zeta's key at signet cannot sign a delta receipt", zetas_key_at_signet_cannot_sign_a_delta_receipt,
      Expect("refused", required=("signet refused (wrong-label)",), raises=("SignetRefused",))),
     ("signet: the spine runner holds no signet key", the_spine_runner_holds_no_signet_key, CLEAN),
