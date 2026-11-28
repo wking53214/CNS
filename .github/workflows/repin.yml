@@ -88,6 +88,11 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.11"
+      - name: Install gitleaks
+        # The canary runs Warden, and Warden runs Ghost's secrets check, which needs gitleaks 8. Without it the scan is
+        # only partly measured and the canary ends ACCEPT_UNVERIFIED (ghost_partial), not ACCEPT. Same pinned install,
+        # with the same sha256, as Warden and ghost_tools.
+        run: hub/.github/scripts/install-gitleaks.sh 8.28.0 a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
       - name: Install what the circuit needs on this interpreter
         # pytest runs the throwaway repository's suite. cns must be installed, not just on PYTHONPATH: the
         # instruments Warden starts do not inherit PYTHONPATH. Found by the first run, which ended SUITE_RED.

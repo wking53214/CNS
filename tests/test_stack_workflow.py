@@ -115,6 +115,18 @@ def test_the_extra_pins_are_the_ones_install_stack_gives_for_python_3_12():
     assert "matplotlib==3.11.2" in INSTALL and "'pytest>=8'" in INSTALL
 
 
+GITLEAKS = ("run: hub/.github/scripts/install-gitleaks.sh 8.28.0 "
+            "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb")
+
+
+@pytest.mark.parametrize("workflow", ["stack.yml", "repin.yml"])
+def test_gitleaks_is_installed_by_its_pinned_digest_before_the_canary_runs(workflow):
+    """Without gitleaks, Ghost's secrets check is only partly measured and the canary ends ACCEPT_UNVERIFIED."""
+    text = (ROOT / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+    assert text.count(GITLEAKS) == 1, workflow
+    assert text.index(GITLEAKS) < text.index("python -m cns_composition.circuit_canary"), workflow
+    assert (ROOT / ".github" / "scripts" / "install-gitleaks.sh").is_file()
+
 def test_the_workflow_names_no_repository_of_its_own():
     """It reads the manifest, so adding a repository there needs no edit here."""
     checkout = step("Check out the five repositories")
