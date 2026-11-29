@@ -470,6 +470,7 @@ must. Revisit this entry when a second repository reads the summary.
 | `cns.run` | `RunRecord` | new in 1.6.0; the record one circuit run leaves behind (Warden writes it, the Watcher reads it). 2.0.0 adds `reobserved`, `declined`, `swizzle_sound` and the pure functions `gaps`, `participants`, `dirty_parts`, `findings_remaining`, `clean`; 2.1.0 adds the optional mappings `claim` and `evidence`; the schema stays `cns.run/1` |
 | `cns.assay` | `AssaySummary` | new in 1.9.0; the one-line summary ASSAY reports on an answer key (all claims hold, status, counts, failures) |
 | `cns.attack` | `AttackResult` | new in 1.8.0; one attack SWIZZLE reported against the governor (scenario, severity, status) |
+| `cns.inspection` | `InspectionResult`, `InspectionFinding`, `InspectionStage`, `InspectionState` | new in 4.3.0; what an inspector reports about one exact text: who inspected, at which stage (`before_cleaning` or `final_text`), whether it looked (`not_inspected` or `inspected`), and what it found. Findings only: no verdict, signature or authority. Reading, fingerprinting and checking a result against text are in `cns_composition.inspection_result`; the answer key is `contracts/inspection-vectors.json` |
 | `cns.finding` | `Finding` | new in 1.8.0; one defect Ghost Tools reported, as Warden, the Drafter and the Finisher read it |
 | `cns.stack` | `StackPin`, `StackManifest` | new in 1.5.0; which checkouts belong together, the join key the governance circuit (Warden) reads |
 
