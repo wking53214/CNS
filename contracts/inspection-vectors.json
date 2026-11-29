@@ -1,7 +1,7 @@
 {
   "schema": "cns-inspection/1",
   "digest_version": "cns-digest/1",
-  "note": "Answer key for cns_composition.inspection_result. fingerprint is the SHA-256 of the rendering of result under contracts/DIGEST.md (section 2), as 64 lowercase hex characters; result.text is the same digest of inspected_text as a text value, written cns-digest/1:<hex>. A refusal names an input that must be refused, never read as a result.",
+  "note": "Answer key for cns_composition.inspection_result. fingerprint is the SHA-256 of the rendering of result under contracts/DIGEST.md (section 2), as 64 lowercase hex characters; result.text is the same digest of inspected_text as a text value, written cns-digest/1:<hex>. A refusal names an input that must be refused, never read as a result; expect is a phrase the refusal must name.",
   "vectors": [
     {
       "name": "final text, inspected, nothing found",
@@ -154,7 +154,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "producer"
     },
     {
       "name": "missing producer_version",
@@ -165,7 +166,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "producer_version"
     },
     {
       "name": "missing stage",
@@ -176,7 +178,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "stage"
     },
     {
       "name": "missing state",
@@ -187,7 +190,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "state"
     },
     {
       "name": "missing text",
@@ -198,7 +202,8 @@
         "state": "inspected",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "text"
     },
     {
       "name": "missing findings",
@@ -209,7 +214,8 @@
         "state": "inspected",
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "findings"
     },
     {
       "name": "missing schema",
@@ -220,7 +226,8 @@
         "state": "inspected",
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": []
-      }
+      },
+      "expect": "schema"
     },
     {
       "name": "null findings",
@@ -232,7 +239,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": null,
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "findings"
     },
     {
       "name": "unknown field: verdict",
@@ -245,7 +253,8 @@
         "findings": [],
         "schema": "cns-inspection/1",
         "verdict": "pass"
-      }
+      },
+      "expect": "verdict"
     },
     {
       "name": "unknown field: signature",
@@ -258,7 +267,8 @@
         "findings": [],
         "schema": "cns-inspection/1",
         "signature": "00"
-      }
+      },
+      "expect": "signature"
     },
     {
       "name": "unknown field: authority",
@@ -271,7 +281,8 @@
         "findings": [],
         "schema": "cns-inspection/1",
         "authority": "grant"
-      }
+      },
+      "expect": "authority"
     },
     {
       "name": "unknown field inside a finding",
@@ -289,7 +300,8 @@
           }
         ],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "severity"
     },
     {
       "name": "finding missing detail",
@@ -305,7 +317,8 @@
           }
         ],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "detail"
     },
     {
       "name": "stage spelled with a space",
@@ -317,7 +330,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "stage"
     },
     {
       "name": "stage in capitals",
@@ -329,7 +343,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "stage"
     },
     {
       "name": "state not one of the two",
@@ -341,7 +356,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "state"
     },
     {
       "name": "not inspected but carrying a finding",
@@ -358,7 +374,8 @@
           }
         ],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "not_inspected"
     },
     {
       "name": "bare digest instead of the named form",
@@ -370,7 +387,8 @@
         "text": "89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "bare digest"
     },
     {
       "name": "digest in capitals",
@@ -382,7 +400,8 @@
         "text": "cns-digest/1:89C3D079A9E26C8A5F6AC2FD48B9DA389000D7D0F351299A41177C5FD129A8D4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "not a digest reference"
     },
     {
       "name": "digest too short",
@@ -394,7 +413,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "not a digest reference"
     },
     {
       "name": "other schema",
@@ -406,7 +426,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/2"
-      }
+      },
+      "expect": "schema"
     },
     {
       "name": "empty producer",
@@ -418,7 +439,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "producer"
     },
     {
       "name": "findings as text",
@@ -430,7 +452,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": "none",
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "findings"
     },
     {
       "name": "producer not text",
@@ -442,7 +465,8 @@
         "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
         "findings": [],
         "schema": "cns-inspection/1"
-      }
+      },
+      "expect": "producer"
     }
   ]
 }

@@ -16,6 +16,7 @@ import copy
 import hashlib
 import json
 import pathlib
+import re
 
 import pytest
 
@@ -135,7 +136,8 @@ def test_the_vectors_file_names_the_same_encoding_and_schema_as_the_code():
     vectors = _vectors()
     assert vectors["digest_version"] == ir.DIGEST_VERSION == "cns-digest/1"
     assert vectors["schema"] == ir.SCHEMA == "cns-inspection/1"
-    assert len(vectors["vectors"]) >= 6 and len(vectors["refusals"]) >= 10
+    assert len(vectors["vectors"]) == 9 and len(vectors["refusals"]) == 24
+    assert all(r["expect"] for r in vectors["refusals"])
 
 
 @pytest.mark.parametrize("row", _vectors()["vectors"], ids=lambda r: r["name"])
@@ -158,8 +160,8 @@ def test_the_vectors_separate_every_state_the_contract_distinguishes():
 
 
 @pytest.mark.parametrize("row", _vectors()["refusals"], ids=lambda r: r["name"])
-def test_every_refusal_in_the_vectors_is_refused(row):
-    with pytest.raises(ValueError):
+def test_every_refusal_in_the_vectors_is_refused_and_names_what_is_wrong(row):
+    with pytest.raises(ValueError, match=re.escape(row["expect"])):
         ir.from_dict(row["data"])
 
 
@@ -312,6 +314,36 @@ def test_json_text_that_is_not_json_or_not_an_object_is_refused():
         with pytest.raises(ValueError):
             ir.loads(bad)
     assert ir.loads(json.dumps(wire())) == result()
+
+
+@pytest.mark.parametrize("field", ["producer", "producer_version"])
+def test_a_result_with_text_that_has_no_fingerprint_is_refused_not_read_and_then_unbindable(field):
+    """A lone surrogate is text no digest can describe. Reading it and then failing at fingerprint time would leave a
+    result that verifies and is release-eligible but can never be bound, so it is refused where it is read."""
+    data = wire()
+    data[field] = "inspector \ud800"
+    with pytest.raises(ValueError, match="no fingerprint"):
+        ir.from_dict(data)
+    text = json.dumps(data)  # the surrogate travels as the JSON escape, which is how it would arrive
+    assert "\\ud800" in text
+    with pytest.raises(ValueError, match="no fingerprint"):
+        ir.loads(text)
+
+
+@pytest.mark.parametrize("key", ["code", "detail"])
+def test_a_finding_with_text_that_has_no_fingerprint_is_refused(key):
+    data = wire(findings=(InspectionFinding("a", "b"),))
+    data["findings"][0][key] = "x \ud800"
+    with pytest.raises(ValueError, match="no fingerprint"):
+        ir.from_dict(data)
+
+
+def test_a_hand_built_result_with_text_that_has_no_fingerprint_never_verifies_or_becomes_eligible():
+    row = result(producer="inspector \ud800")
+    assert ir.validate(row) and ir.verifies(row, TEXT) is False and ir.release_eligible(row, TEXT) is False
+    assert ir.found_nothing(row) is False
+    with pytest.raises(ValueError):
+        ir.fingerprint(row)
 
 
 # 6. not inspected is not the same as inspected with nothing found

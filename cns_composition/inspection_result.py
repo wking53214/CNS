@@ -65,8 +65,21 @@ def text_ref(text: str) -> DigestRef:
         raise ValueError(f"this text has no fingerprint: {err}") from err
 
 
+def _wire(result: InspectionResult) -> Dict[str, Any]:
+    """The wire form of a result already known to be well-formed (see `to_dict`, which checks first)."""
+    return {
+        "producer": result.producer,
+        "producer_version": result.producer_version,
+        "stage": result.stage.value,
+        "state": result.state.value,
+        "text": result.text.text(),
+        "findings": [{"code": f.code, "detail": f.detail} for f in result.findings],
+        "schema": result.schema,
+    }
+
+
 def validate(result: object) -> Tuple[str, ...]:
-    """Everything wrong with a result, in plain words. Empty when it can be written, fingerprinted and checked."""
+    """Everything wrong with a result, in plain words. Empty only when it can be written, fingerprinted and checked."""
     if not isinstance(result, InspectionResult):
         return (f"not an InspectionResult: {type(result).__name__}",)
     out = list(result.problems())
@@ -77,6 +90,11 @@ def validate(result: object) -> Tuple[str, ...]:
             out.append(f"text is not a readable fingerprint: {err}")
     if result.schema != SCHEMA and not any(p.startswith("schema") for p in out):
         out.append(f"schema is {result.schema!r}, not {SCHEMA!r}")
+    if not out:
+        try:
+            ref_of(_wire(result))
+        except (TypeError, ValueError) as err:
+            out.append(f"this result has no fingerprint (text a digest cannot describe, such as a lone surrogate): {err}")
     return tuple(out)
 
 
@@ -85,15 +103,7 @@ def to_dict(result: InspectionResult) -> Dict[str, Any]:
     problems = validate(result)
     if problems:
         raise ValueError("; ".join(problems))
-    return {
-        "producer": result.producer,
-        "producer_version": result.producer_version,
-        "stage": result.stage.value,
-        "state": result.state.value,
-        "text": result.text.text(),
-        "findings": [{"code": f.code, "detail": f.detail} for f in result.findings],
-        "schema": result.schema,
-    }
+    return _wire(result)
 
 
 def _object(data: object, names: Tuple[str, ...], where: str) -> Mapping[str, Any]:

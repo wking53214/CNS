@@ -34,7 +34,7 @@ def test_the_result_has_exactly_these_fields_and_no_verdict_signature_or_authori
     assert [f.name for f in dataclasses.fields(InspectionFinding)] == ["code", "detail"]
 
 
-def test_only_findings_and_the_schema_name_have_defaults_so_nothing_is_clean_by_omission():
+def test_no_field_of_the_result_but_its_schema_name_has_a_default_so_nothing_is_clean_by_omission():
     defaults = {f.name for f in dataclasses.fields(InspectionResult)
                 if f.default is not dataclasses.MISSING or f.default_factory is not dataclasses.MISSING}
     assert defaults == {"schema"}
