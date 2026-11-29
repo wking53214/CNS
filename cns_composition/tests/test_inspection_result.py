@@ -264,7 +264,7 @@ def test_something_that_is_not_an_object_is_rejected(bad):
         ir.from_dict(bad)
 
 
-@pytest.mark.parametrize("text", ["", "abc", "a" * 63, "A" * 64, "g" * 64, "cns-digest/1:" + "a" * 63,
+@pytest.mark.parametrize("text", ["", "abc", "a" * 64, "a" * 63, "A" * 64, "g" * 64, "cns-digest/1:" + "a" * 63,
                                   "CNS-digest/1:" + "a" * 64, " " + "a" * 64])
 def test_a_text_fingerprint_that_cannot_be_read_is_rejected(text):
     data = wire()

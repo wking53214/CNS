@@ -1,0 +1,448 @@
+{
+  "schema": "cns-inspection/1",
+  "digest_version": "cns-digest/1",
+  "note": "Answer key for cns_composition.inspection_result. fingerprint is the SHA-256 of the rendering of result under contracts/DIGEST.md (section 2), as 64 lowercase hex characters; result.text is the same digest of inspected_text as a text value, written cns-digest/1:<hex>. A refusal names an input that must be refused, never read as a result.",
+  "vectors": [
+    {
+      "name": "final text, inspected, nothing found",
+      "inspected_text": "The drug might cause liver damage.",
+      "result": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "b0f2e74541e538c0e2af49dfd5f72b3fb2860262a9f958b562764c5abe2b68ca"
+    },
+    {
+      "name": "final text, not inspected",
+      "inspected_text": "The drug might cause liver damage.",
+      "result": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "not_inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "4023201195b52ec1c5f48978c6785f26d6c6f220be74f7891106944f2371af59"
+    },
+    {
+      "name": "final text, inspected, two findings in order",
+      "inspected_text": "The drug might cause liver damage.",
+      "result": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [
+          {
+            "code": "claim.unsupported",
+            "detail": "no source named"
+          },
+          {
+            "code": "claim.absolute",
+            "detail": ""
+          }
+        ],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "e5f2dfdaed74d681299b85ae294799f3318e0e6b10fad1cafaa5a6dbd88be08e"
+    },
+    {
+      "name": "before cleaning, inspected, nothing found",
+      "inspected_text": "The drug might cause liver damage.",
+      "result": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "before_cleaning",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "65320de10b4df2373efce3019c8c3acfc51556760ced37b1076683383e028f52"
+    },
+    {
+      "name": "before cleaning, not inspected",
+      "inspected_text": "The drug might cause liver damage.",
+      "result": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "before_cleaning",
+        "state": "not_inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "ecee3adfe59a05b3cefd76b6fa2ad5226b90c3cceae36e852384657ce890f95b"
+    },
+    {
+      "name": "other text, same inspector",
+      "inspected_text": "Another sentence.",
+      "result": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:7da58daee3b0790aebdad06774be2f5e8892561285d0dfb0bbb7bfc9bf093c7f",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "38042e7dfc8f4ab548d91d8a60c0a8952f69d32b03726d04dcc962e20fc36d7a"
+    },
+    {
+      "name": "other producer version",
+      "inspected_text": "The drug might cause liver damage.",
+      "result": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.1",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "f0a63e526e127cd97ccbf12f3d3dd1864bb7ad66fa933a27ab55df2ee8dbd689"
+    },
+    {
+      "name": "empty text",
+      "inspected_text": "",
+      "result": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:68531113e40fffcea6caa4b72302c47015bb82b9e9ff2ceb9f2c6953e5f9a2b0",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "51952cf84a0422cc2459a12ec78a86176cf286f196c750dfbb760a7780c57552"
+    },
+    {
+      "name": "non-ASCII text and detail (a character above U+FFFF)",
+      "inspected_text": "Café 💡 ok",
+      "result": {
+        "producer": "inspecteur",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:2e4ba0734b9e408b945d99c7f9882a4b0b7fd80a036f2dacf1cab9f8929e0a6e",
+        "findings": [
+          {
+            "code": "note",
+            "detail": "é💡"
+          }
+        ],
+        "schema": "cns-inspection/1"
+      },
+      "fingerprint": "fe695d26b610ea1c1c394585736a2feee9847af23d556e0a6ad844497373a2e0"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "missing producer",
+      "data": {
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "missing producer_version",
+      "data": {
+        "producer": "inspector-x",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "missing stage",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "missing state",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "missing text",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "missing findings",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "missing schema",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": []
+      }
+    },
+    {
+      "name": "null findings",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": null,
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "unknown field: verdict",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1",
+        "verdict": "pass"
+      }
+    },
+    {
+      "name": "unknown field: signature",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1",
+        "signature": "00"
+      }
+    },
+    {
+      "name": "unknown field: authority",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1",
+        "authority": "grant"
+      }
+    },
+    {
+      "name": "unknown field inside a finding",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [
+          {
+            "code": "a",
+            "detail": "",
+            "severity": "high"
+          }
+        ],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "finding missing detail",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [
+          {
+            "code": "a"
+          }
+        ],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "stage spelled with a space",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "stage in capitals",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "FINAL_TEXT",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "state not one of the two",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "clean",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "not inspected but carrying a finding",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "not_inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [
+          {
+            "code": "a",
+            "detail": ""
+          }
+        ],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "bare digest instead of the named form",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "digest in capitals",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89C3D079A9E26C8A5F6AC2FD48B9DA389000D7D0F351299A41177C5FD129A8D4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "digest too short",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "other schema",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/2"
+      }
+    },
+    {
+      "name": "empty producer",
+      "data": {
+        "producer": "",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "findings as text",
+      "data": {
+        "producer": "inspector-x",
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": "none",
+        "schema": "cns-inspection/1"
+      }
+    },
+    {
+      "name": "producer not text",
+      "data": {
+        "producer": 1,
+        "producer_version": "1.0.0",
+        "stage": "final_text",
+        "state": "inspected",
+        "text": "cns-digest/1:89c3d079a9e26c8a5f6ac2fd48b9da389000d7d0f351299a41177c5fd129a8d4",
+        "findings": [],
+        "schema": "cns-inspection/1"
+      }
+    }
+  ]
+}

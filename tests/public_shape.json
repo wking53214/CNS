@@ -1040,6 +1040,120 @@
         "graph_to_dict": "def(graph: 'Graph') -> 'Dict[str, Any]'"
       }
     },
+    "cns.inspection": {
+      "__all__": [
+        "InspectionStage",
+        "InspectionState",
+        "InspectionFinding",
+        "InspectionResult"
+      ],
+      "classes": {
+        "InspectionFinding": {
+          "bases": [
+            "object"
+          ],
+          "fields": [
+            {
+              "default": null,
+              "name": "code",
+              "type": "str"
+            },
+            {
+              "default": "''",
+              "name": "detail",
+              "type": "str"
+            }
+          ],
+          "frozen": true,
+          "kind": "dataclass",
+          "members": {},
+          "slots": true
+        },
+        "InspectionResult": {
+          "bases": [
+            "object"
+          ],
+          "fields": [
+            {
+              "default": null,
+              "name": "producer",
+              "type": "str"
+            },
+            {
+              "default": null,
+              "name": "producer_version",
+              "type": "str"
+            },
+            {
+              "default": null,
+              "name": "stage",
+              "type": "InspectionStage"
+            },
+            {
+              "default": null,
+              "name": "state",
+              "type": "InspectionState"
+            },
+            {
+              "default": null,
+              "name": "text",
+              "type": "DigestRef"
+            },
+            {
+              "default": null,
+              "name": "findings",
+              "type": "Tuple[InspectionFinding, ...]"
+            },
+            {
+              "default": "'cns-inspection/1'",
+              "name": "schema",
+              "type": "str"
+            }
+          ],
+          "frozen": true,
+          "kind": "dataclass",
+          "members": {
+            "problems": "def(self) -> 'Tuple[str, ...]'"
+          },
+          "slots": true
+        },
+        "InspectionStage": {
+          "bases": [
+            "RowEnum"
+          ],
+          "enum_members": [
+            [
+              "BEFORE_CLEANING",
+              "before_cleaning"
+            ],
+            [
+              "FINAL_TEXT",
+              "final_text"
+            ]
+          ],
+          "kind": "enum",
+          "members": {}
+        },
+        "InspectionState": {
+          "bases": [
+            "RowEnum"
+          ],
+          "enum_members": [
+            [
+              "NOT_INSPECTED",
+              "not_inspected"
+            ],
+            [
+              "INSPECTED",
+              "inspected"
+            ]
+          ],
+          "kind": "enum",
+          "members": {}
+        }
+      },
+      "functions": {}
+    },
     "cns.perception": {
       "__all__": [
         "CallOutcome",
@@ -1665,5 +1779,5 @@
       "functions": {}
     }
   },
-  "version": "4.2.0"
+  "version": "4.3.0"
 }
