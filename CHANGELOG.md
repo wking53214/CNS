@@ -15,6 +15,13 @@ different code. This file on `main` says what is true now, and so does the GitHu
 one; the text for every tag is kept in `docs/releases/`. A heading's date is the day the tag was made; where the tagged commit is older, the
 entry says so.
 
+## [4.4.0] - unreleased
+
+The claim test: the evidence can carry the result of a test the claimant named. Not yet tagged. It contains 4.3.0 (tagged `v4.3.0`) and the entries under [Unreleased].
+
+- Step 1 (evidence claim test): `cns.seat.Evidence.claim_test: Optional[Mapping[str, object]] = None`, keyword-only, the result of a claim test the governor ran before the change and on the final tree (`{"sha256", "before", "after"}`, each result `{ran, passed, failed, errors, skipped, xfailed, exit_code, reason}`). Shape only; how to judge it belongs to the judge. Reason: the CIRCUIT benchmark of 2026-11-29 found that nothing in the evidence says whether a change does what it claims. `tests/public_shape.json` regenerated (one added field, a minor change); new `tests/test_evidence_claim_test.py`; no test edited.
+- Step 2 (version): 4.4.0, because 4.3.0 on `main` is already the inspection-result release without `Evidence.claim_test` (found by the independent review of the upgrade, CIRCUIT-benchmark runs/REVIEW-upgrade.md, B1). The claim test shape gains `xpassed` (a count, optional; a judge reads a missing one as 0).
+
 ## [4.3.0] - 2026-11-29
 
 The inspection result: the row an inspector hands back, and what is done with one. Tagged `v4.3.0` at `3f033c3`. The entries under [Unreleased] below are in this release too and have not been moved here.
