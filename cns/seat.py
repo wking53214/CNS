@@ -75,11 +75,11 @@ class Evidence:
     #: None means the writer did not say. Added in 2.1.0; the bare ids stay in ghost_before and ghost_after.
     #: Keyword-only, so it can sit here beside the ids it describes without moving any positional field.
     ghost_severity: Optional[Mapping[str, str]] = field(default=None, kw_only=True)
-    #: The claim test (added in 4.3.0): a test file named with the claimed change, run by the governor on the tree
+    #: The claim test (added in 4.4.0): a test file named with the claimed change, run by the governor on the tree
     #: before the change and on the final tree, outside the project's own suite. Shape:
     #: {"sha256": hex digest of the file, "before": RESULT, "after": RESULT}, where RESULT is
-    #: {"ran": bool, "passed": int, "failed": int, "errors": int, "skipped": int, "xfailed": int,
-    #: "exit_code": int or None, "reason": str}. None means no claim test was given, or the governor is older than
+    #: {"ran": bool, "passed": int, "failed": int, "errors": int, "skipped": int, "xfailed": int, "xpassed": int
+    #: (optional), "exit_code": int or None, "reason": str}. None means no claim test was given, or the governor is older than
     #: the field. A judge reads "failed before, passed after" as the change doing what the test checks, and nothing
     #: more: the test is the claimant's, so a weak test proves little. Keyword-only, like ghost_severity.
     claim_test: Optional[Mapping[str, object]] = field(default=None, kw_only=True)

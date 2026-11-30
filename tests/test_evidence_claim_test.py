@@ -1,4 +1,4 @@
-"""Evidence.claim_test (added in 4.3.0): the result of a claim test, carried as plain data.
+"""Evidence.claim_test (added in 4.4.0): the result of a claim test, carried as plain data.
 
 The field is optional and keyword-only, so every existing writer and reader is unaffected. CNS only carries the shape;
 judging it is the judge's business (rule 3 of this repository: the package stays shapes-only).
