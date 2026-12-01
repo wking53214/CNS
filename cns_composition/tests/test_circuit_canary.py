@@ -242,3 +242,18 @@ def test_a_circuit_that_does_not_accept_is_still_exit_one(stack, tmp_path, monke
     monkeypatch.setattr(cc, "run_canary", lambda *a, **k: cc.CanaryResult(False, "REJECT", "the suite is red"))
     assert cc.main(["--stack", str(stack), "--cns", str(tmp_path / "cns")]) == 1
     assert "REJECT" in capsys.readouterr().err
+
+
+def test_the_canary_hands_warden_a_claim_test_that_lives_outside_the_target(stack, tmp_path):
+    """The Judge holds a code change that comes with no claim test, so a canary that claims one without it could never
+    end ACCEPT. The test is written beside the target, never inside the repository the claim is applied to."""
+    (stack / "WARDEN" / "warden" / "cli.py").write_text(
+        "import json, os, sys\n"
+        "claim = sys.argv[sys.argv.index('--claim-test') + 1]\n"
+        "target = sys.argv[2]\n"
+        "text = open(claim).read()\n"
+        "print(json.dumps({'decision': 'ACCEPT', 'reason': text + '|' + str(os.path.commonpath([claim, target]) == '/'),"
+        " 'converged': True, 'put_back': False}))\n")
+    result = run(stack, tmp_path)
+    assert result.ok
+    assert "def test_square" in result.reason and "square(3) == 9" in result.reason

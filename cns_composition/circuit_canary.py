@@ -60,7 +60,8 @@ _TARGET = {
     "shapes/area.py": (
         '"""Areas of simple shapes."""\nimport math\n\n\n'
         'def circle(radius: float) -> float:\n    """Area of a circle."""\n    return math.pi * radius * radius\n\n\n'
-        'def rectangle(width: float, height: float) -> float:\n    """Area of a rectangle."""\n    return width * height\n'),
+        'def rectangle(width: float, height: float) -> float:\n    """Area of a rectangle."""\n    return width * height\n\n\n'
+        'def square(side: float) -> float:\n    """Area of a square."""\n    return side * 2\n'),
     "tests/test_area.py": (
         "import math\n\nfrom shapes.area import circle, rectangle\n\n\n"
         "def test_circle():\n    assert math.isclose(circle(1), math.pi)\n\n\n"
@@ -68,10 +69,13 @@ _TARGET = {
 }
 
 
-#: The one change the canary claims: an ordinary edit to a code file that no test or configuration covers, which Ghost
-#: reads as clean (a new function nobody calls is a dead-code finding; a rewrite of an expression is not).
+#: The one change the canary claims: a fix to a code file that no suite test covers, which Ghost reads as clean (a new
+#: function nobody calls is a dead-code finding; a rewrite of an expression is not). The Judge does not approve a code
+#: change that comes with no claim test, so the canary hands Warden one: a test of its own that fails on the base (the
+#: square's area is written as a doubling) and passes with the change. It is written outside the target repository.
 _CLAIM_PATH = Path("shapes") / "area.py"
-_CLAIM_OLD, _CLAIM_NEW = "return math.pi * radius * radius", "return math.pi * radius ** 2"
+_CLAIM_OLD, _CLAIM_NEW = "return side * 2", "return side * side"
+_CLAIM_TEST = "from shapes.area import square\n\n\ndef test_square():\n    assert square(3) == 9\n"
 
 
 @dataclass(frozen=True)
@@ -151,7 +155,7 @@ def _claim_commit(target: Path) -> str:
     _git(target, "checkout", "-q", "-b", "claimed-change")
     path.write_text(text.replace(_CLAIM_OLD, _CLAIM_NEW), encoding="utf-8")
     _git(target, "add", "-A")
-    _git(target, "commit", "-q", "-m", "write the circle area with a power")
+    _git(target, "commit", "-q", "-m", "fix the area of a square")
     claimed = _rev(target)
     _git(target, "checkout", "-q", "-")
     return claimed
@@ -185,8 +189,10 @@ def run_canary(stack: Path, cns: Path, *, python: Optional[str] = None,
             claimed = _claim_commit(target)
         except (OSError, subprocess.SubprocessError) as err:
             return _fail("CANARY_ERROR", f"could not build the throwaway repository: {type(err).__name__}")
+        claim_test = Path(tmp) / "claim_test.py"
+        claim_test.write_text(_CLAIM_TEST, encoding="utf-8")
         cmd = [python or sys.executable, "-m", "warden.cli", "tagteam", str(target),
-               "--stack", str(stack), "--cns", str(cns), "--claim-commit", claimed,
+               "--stack", str(stack), "--cns", str(cns), "--claim-commit", claimed, "--claim-test", str(claim_test),
                "--authorize", "circuit-canary", "--reason", "does the whole circuit still work together",
                "--scope", "code"]
         try:
