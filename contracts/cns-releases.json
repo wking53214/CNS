@@ -1,7 +1,7 @@
 {
   "schema": "cns-releases/1",
   "about": "Every CNS release a repository might pin: its tag, the commit the tag points at, and the version the package at that commit declares. cns_composition.cns_versions reads a pin by tag or by full commit and looks it up here. Add a row when a release is tagged and move current. Raise floor as repositories move; when floor equals current's version, every repository must be on the current release.",
-  "current": "v4.3.0",
+  "current": "v4.4.0",
   "floor": "2.0.0",
   "releases": [
     {
@@ -110,6 +110,11 @@
       "ref": "v4.3.0",
       "commit": "3f033c3d4dbefefdc8e1517696466de8cc7932f5",
       "version": "4.3.0"
+    },
+    {
+      "ref": "v4.4.0",
+      "commit": "3c3321710eba7549bd13ee4c7e227399e4021722",
+      "version": "4.4.0"
     }
   ]
 }

@@ -1,13 +1,13 @@
 {
   "schema": "spine-manifest/1",
   "repos": {
-    "interconnected_alpha": "f6f98a1ba03f53a59873a1fd8df2e6775478c604",
-    "interconnected_zeta": "1e5c8cf952f2f712bf0be9ec26f5e15483f36c82",
-    "interconnected_beta": "f7e65e20791bf6f1f7639bec90e5d2a27f8dd5ee",
-    "interconnected_delta": "6c24899593a9c0ea4850f86ac6a4dc59703b655d"
+    "interconnected_alpha": "5a33b46c31e20aad31217e488720c3efc75134e5",
+    "interconnected_zeta": "7069e7fb7a09236291ae1aa968ad735220f6245a",
+    "interconnected_beta": "d42475bd230c0eeac2a6f89fc180f2b3a0693adb",
+    "interconnected_delta": "e635b4a182e8988f456e5fc6bf662c10190f43dd"
   },
   "cns": {
-    "tag": "v4.3.0",
-    "commit": "3f033c3d4dbefefdc8e1517696466de8cc7932f5"
+    "tag": "v4.4.0",
+    "commit": "3c3321710eba7549bd13ee4c7e227399e4021722"
   }
 }

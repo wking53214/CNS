@@ -15,9 +15,9 @@ different code. This file on `main` says what is true now, and so does the GitHu
 one; the text for every tag is kept in `docs/releases/`. A heading's date is the day the tag was made; where the tagged commit is older, the
 entry says so.
 
-## [4.4.0] - unreleased
+## [4.4.0] - 2026-11-30
 
-The claim test: the evidence can carry the result of a test the claimant named. Not yet tagged. It contains 4.3.0 (tagged `v4.3.0`) and the entries under [Unreleased].
+The claim test: the evidence can carry the result of a test the claimant named. Tagged `v4.4.0` at `3c33217`. It contains 4.3.0 (tagged `v4.3.0`) and the entries under [Unreleased].
 
 - Step 1 (evidence claim test): `cns.seat.Evidence.claim_test: Optional[Mapping[str, object]] = None`, keyword-only, the result of a claim test the governor ran before the change and on the final tree (`{"sha256", "before", "after"}`, each result `{ran, passed, failed, errors, skipped, xfailed, exit_code, reason}`). Shape only; how to judge it belongs to the judge. Reason: the CIRCUIT benchmark of 2026-11-29 found that nothing in the evidence says whether a change does what it claims. `tests/public_shape.json` regenerated (one added field, a minor change); new `tests/test_evidence_claim_test.py`; no test edited.
 - Step 2 (version): 4.4.0, because 4.3.0 on `main` is already the inspection-result release without `Evidence.claim_test` (found by the independent review of the upgrade, CIRCUIT-benchmark runs/REVIEW-upgrade.md, B1). The claim test shape gains `xpassed` (a count, optional; a judge reads a missing one as 0).
@@ -31,6 +31,7 @@ The inspection result: the row an inspector hands back, and what is done with on
 
 ## [Unreleased]
 
+- Step 1 (record the v4.4.0 tag and re-pin the stack): `contracts/cns-releases.json` gains the v4.4.0 row (3c33217) and `current` moves to it, through `python -m cns_composition.release --record v4.4.0`; `python -m cns_composition.repin --stack ../stack --converge --released ../released` moved `contracts/warden-stack.json`, `contracts/released-seats.json` and `contracts/install-stack.txt` to ghost_tools 09612f9, SWIZZLE c55b4dc, ASSAY f16c2ec, JUDGE c455556, WARDEN 6e1d02b, DRAFTER 04b817e, BURNISH a5a68c2 and WATCHER_MCU 6b751ba; `contracts/spine-manifest.json` names alpha 5a33b46, zeta 7069e7f, beta d42475b and delta e635b4a on CNS v4.4.0.
 - Step 1 (SIGNET trust memory): `chains/signet_live.py` checks each registry through `signet.trust.TrustStore` (one memory file per run), keeping the version floor check, so a rollback, fork or resurrected key is refused. A new `signet:` scenario hands a checker that accepted version 2 the older version 1 and is refused by the memory (203 scenarios: 50 checks that hold, 140 attacks [58 problems, 82 refusals], 13 gaps; `signet:` is 8). SIGNET's pin does not move: e0d7c60 already has `signet.trust`. Only the chains harness changed, not the `cns` package. Step 2 updates the counts in the workflow and README.
 - Step 2 (spine manifest on the v4.2.0 commits): `contracts/spine-manifest.json` names alpha e771509, zeta 3ab587a, beta af99433 and delta a8f4ffc, each its repository's move of the `cns` extra to v4.2.0 (interconnected_alpha #36, zeta #25, beta #29, delta #37, merged as merge commits so each commit is on its `main`). Alpha moves past a54d1dc to include its later work on `main`. The `spine-pinned` comment in `.github/workflows/chains.yml` names the new commits.
 - Step 3 (SIGNET on the same commits): both chains jobs check out SIGNET at e0d7c60 (its `main`, which pins zeta 3ab587a, beta af99433 and delta a8f4ffc; SIGNET #11) instead of 75c994e. With the old ref, `spine_run.py`'s `signet: signet's pins are the spine manifest's` scenario fails on the new manifest (3 named); with the new ref all 202 scenarios hold on Python 3.10 and 3.12.

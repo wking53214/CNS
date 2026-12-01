@@ -31,7 +31,7 @@
 #                        this job runs the set the four repositories declare. It first holds every pin and every checkout to
 #                        the manifest (cns_composition.spine_manifest), then runs spine_run.py: all 203 scenarios, including the hardened
 #                        components' refusals, the delta receipt, its signature and the file store. The manifest names the tips
-#                        alpha f6f98a1, zeta 1e5c8cf, beta f7e65e2 and delta 6c24899. Individual green CI is not this. It runs on Python 3.10 (the floor in
+#                        alpha 5a33b46, zeta 7069e7f, beta d42475b and delta e635b4a. Individual green CI is not this. It runs on Python 3.10 (the floor in
 #                        pyproject.toml) and 3.12, so the floor is exercised and not only declared.
 #
 # Each script exits 1 when a scenario differs from what it states, so this goes red the day a repository changes in a
