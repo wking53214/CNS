@@ -163,3 +163,20 @@ def test_the_committed_exceptions_are_well_formed_and_each_names_a_reason():
 def test_the_module_and_its_exceptions_carry_no_em_dash():
     for path in (ROOT / "cns_composition" / "pin_sites.py", ps.DEFAULT_EXCEPTIONS):
         assert "—" not in path.read_text(encoding="utf-8")
+
+
+def test_markdown_keeps_the_text_around_its_markers_and_groups_prose_by_file(tmp_path):
+    s = stack_of(tmp_path)
+    put(s, "A", "pyproject.toml", f'"cns @ {URL}@v4.3.0"\n')
+    put(s, "A", "README.md", "CNS is pinned at v4.3.0.\nIt is also tested on CNS v4.3.0.\n")
+    t = table(tmp_path)
+    body = ps.markdown(ps.scan(s, t, W_NEW), t, W_NEW, "2026-01-01")
+    assert "| A | 0 | 1 at v4.3.0 | none | 2 |" in body
+    assert body.count("| README.md |") == 1
+    doc = tmp_path / "doc.md"
+    doc.write_text(f"hand written head\n{ps.BEGIN}\nold\n{ps.END}\nhand written tail\n", encoding="utf-8")
+    ps.write_markdown(doc, body)
+    text = doc.read_text(encoding="utf-8")
+    assert text.startswith("hand written head\n") and text.endswith("hand written tail\n") and "old" not in text
+    ps.write_markdown(doc, body)
+    assert doc.read_text(encoding="utf-8") == text

@@ -46,18 +46,22 @@ import os
 import re
 import sys
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 from cns_composition import cns_versions, delivery, repin
 
-__all__ = ["Site", "classify", "load_exceptions", "scan", "stale", "apply", "markdown", "main"]
+__all__ = ["Site", "classify", "load_exceptions", "scan", "stale", "apply", "markdown", "write_markdown", "main"]
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_STACK_MANIFEST = ROOT / "contracts" / "warden-stack.json"
 DEFAULT_EXCEPTIONS = ROOT / "contracts" / "pin-exceptions.json"
 #: this tool's own output is not a site, or the document would list itself
 SELF_OUTPUT = "docs/CNS_PINS.md"
+#: nor are this tool, its test and its exceptions file, which name pins as examples
+SELF_FILES = {SELF_OUTPUT, "cns_composition/pin_sites.py", "cns_composition/tests/test_pin_sites.py",
+              "contracts/pin-exceptions.json"}
 MAX_BYTES = 2_000_000
 #: a longer line is data (base64, minified JSON), not prose or a pin, and the patterns below are not built for it
 MAX_LINE = 2000
@@ -70,6 +74,10 @@ _REF_LINE = re.compile(r"^\s*ref:\s*(?P<ref>[0-9A-Za-z._/{}$-]+)")
 _CNS_WORD = re.compile(r"(?i)(?<![\w/.-])cns(?![\w-])")
 _WARDEN_WORD = re.compile(r"(?i)(?<![\w/.-])warden(?![\w-])")
 _VERSION = re.compile(r"(?<![\w.])v?(\d+\.\d+\.\d+)(?![\w.]*\d)")
+#: a prose line only matters to an upgrade when it claims something is pinned, installed, required or tested; "2.1.0 adds
+#: X" is history and is not a place the next release has to touch
+_CLAIM = re.compile(r"(?i)\b(pin|pinned|pins|pinning|depends|dependency|install|installs|installed|requires|required|"
+                    r"current|currently|tested|extra|tag|tagged|checkout|checked out)\b")
 _QUOTED_TAG = re.compile(r"""["'`]v(\d+\.\d+\.\d+)["'`]""")
 _HEX = re.compile(r"(?<![0-9A-Za-z])([0-9a-f]{7,40})(?![0-9A-Za-z])")
 _HISTORICAL = re.compile(
@@ -182,7 +190,7 @@ def scan(stack: Path, table: cns_versions.Table, warden: str, skip: Sequence[str
             continue
         for path, text in _files(folder):
             rel = path.relative_to(folder).as_posix()
-            if rel == SELF_OUTPUT:
+            if folder.name == "CNS" and rel in SELF_FILES:
                 continue
             klass = classify(rel)
             has_cns = bool(_CNS_WORD.search(text))
@@ -214,12 +222,12 @@ def scan(stack: Path, table: cns_versions.Table, warden: str, skip: Sequence[str
                             ref = r.group("ref")
                             break
                     add("warden-pin", ref or "(none)", _warden_status(ref, warden))
-                if not pinned and _CNS_WORD.search(line):
+                if not pinned and _CNS_WORD.search(line) and _CLAIM.search(line):
                     seen = {v for v in (m.group(1) for m in _VERSION.finditer(line)) if v in versions}
                     for v in sorted(seen, key=cns_versions._key):
                         add("cns-version", versions[v].ref,
                             "current" if versions[v].ref == table.current.ref else f"behind ({versions[v].ref})")
-                elif not pinned and has_cns and not _CNS_WORD.search(line):
+                elif not pinned and has_cns and not _CNS_WORD.search(line) and klass != "doc":
                     # a bare tag in a file that is about CNS: `PINNED_TAG = "v4.3.0"` carries no CNS word of its own
                     seen = {m.group(1) for m in _QUOTED_TAG.finditer(line)}
                     seen = {v for v in seen if v in versions and cns_versions._key(v) >= floor}
@@ -228,10 +236,10 @@ def scan(stack: Path, table: cns_versions.Table, warden: str, skip: Sequence[str
                             "current" if versions[v].ref == table.current.ref else f"behind ({versions[v].ref})")
                 for h in dict.fromkeys(_HEX.findall(line)):
                     hits = [c for c in commits if c.startswith(h)] if len(h) >= 7 else []
-                    if len(hits) == 1 and not _CNS_PIN.search(line):
+                    if len(hits) == 1 and not _CNS_PIN.search(line) and _CLAIM.search(line):
                         r = commits[hits[0]]
                         add("cns-commit", h, "current" if r.ref == table.current.ref else f"behind ({r.ref})")
-                    elif _WARDEN_WORD.search(line) and not _WARDEN_PIN.search(line) and not _CNS_PIN.search(line) \
+                    elif _WARDEN_WORD.search(line) and _CLAIM.search(line) and not _WARDEN_PIN.search(line) and not _CNS_PIN.search(line) \
                             and re.search(r"[a-f]", h) and re.search(r"\d", h) and h not in {c[:len(h)] for c in commits}:
                         add("warden-text", h, _warden_status(h, warden))
     return sites
@@ -284,6 +292,18 @@ def markdown(sites: Sequence[Site], table: cns_versions.Table, warden: str, gene
     out.append(f"{len(sites)} sites in {len(repos)} repositories. {len(live)} are live (not historical). "
                f"{len(bad)} live pins are not current.")
     out.append("")
+    out += ["| Repository | CNS pins current | CNS pins not current | Warden pins | Prose lines to read |",
+            "|---|---|---|---|---|"]
+    for repo in repos:
+        mine = [s for s in sites if s.repo == repo and s.klass != "historical"]
+        cns = [s for s in mine if s.kind == "cns-pin" and s.status != "templated"]
+        behind = sorted({s.value for s in cns if s.status not in ("current", "intentional")})
+        wd = sorted({f"{s.status}" for s in mine if s.kind == "warden-pin" and s.status != "templated"})
+        prose = sum(1 for s in mine if s.kind not in ("cns-pin", "warden-pin") and s.status != "current")
+        out.append(f"| {repo} | {sum(s.status == 'current' for s in cns)} | "
+                   + (", ".join(f"{sum(s.status not in ('current', 'intentional') and s.value == v for s in cns)} at {v}"
+                                for v in behind) or "0") + f" | {', '.join(wd) or 'none'} | {prose} |")
+    out.append("")
     for repo in repos:
         mine = [s for s in sites if s.repo == repo]
         hist = [s for s in mine if s.klass == "historical"]
@@ -296,9 +316,17 @@ def markdown(sites: Sequence[Site], table: cns_versions.Table, warden: str, gene
             out += [_row(s) for s in pins]
             out.append("")
         if prose:
-            out += ["Prose, comments and asserted text that name a release or commit (read each, some are history):",
-                    "", "| Where | Class | Kind | Value | Status |", "|---|---|---|---|---|"]
-            out += [_row(s) for s in prose]
+            out += ["Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are "
+                    "history (\"it was v4.2.0 until\"), some are a stale claim.", "",
+                    "| File | Class | Lines (the release each names) |", "|---|---|---|"]
+            by_file: Dict[str, List[Site]] = {}
+            for s in prose:
+                by_file.setdefault(s.file, []).append(s)
+            for file, group in by_file.items():
+                cells = ", ".join(f"{s.line} `{s.value}`" + ("" if s.status == "current" else " (behind)")
+                                  for s in group if s.kind != "warden-text")
+                warden_cells = ", ".join(f"{s.line} Warden `{s.value}` ({s.status})" for s in group if s.kind == "warden-text")
+                out.append(f"| {file} | {group[0].klass} | " + "; ".join(c for c in (cells, warden_cells) if c) + " |")
             out.append("")
         if hist:
             files = sorted({s.file for s in hist})
@@ -306,6 +334,23 @@ def markdown(sites: Sequence[Site], table: cns_versions.Table, warden: str, gene
                        + ", ".join(f"`{f}`" for f in files))
             out.append("")
     return "\n".join(out)
+
+
+BEGIN, END = "<!-- pin_sites:begin -->", "<!-- pin_sites:end -->"
+
+
+def write_markdown(path: Path, body: str) -> None:
+    """Replace what is between the two markers if the file has them, so the text around them is kept; else write it all."""
+    path = Path(path)
+    if path.exists():
+        old = path.read_text(encoding="utf-8")
+        if BEGIN in old and END in old:
+            head, rest = old.split(BEGIN, 1)
+            tail = rest.split(END, 1)[1]
+            body = f"{head}{BEGIN}\n{body}\n{END}{tail}"
+            path.write_text(body if body.endswith("\n") else body + "\n", encoding="utf-8")
+            return
+    path.write_text(body + "\n", encoding="utf-8")
 
 
 def _warden_commit(path: Path) -> str:
@@ -337,7 +382,8 @@ def _main(argv: Optional[List[str]] = None) -> int:
             print(f"rewrote {line}")
         sites = scan(args.stack, table, warden, args.skip, exceptions)
     if args.markdown:
-        args.markdown.write_text(markdown(sites, table, warden, args.date or "today") + "\n", encoding="utf-8")
+        body = markdown(sites, table, warden, args.date or date.today().isoformat())
+        write_markdown(args.markdown, body)
     bad = stale(sites)
     for s in bad:
         print(f"stale: {s.repo}/{s.file}:{s.line} {s.kind} {s.value} ({s.status}, {s.klass})")
