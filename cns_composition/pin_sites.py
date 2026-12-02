@@ -241,8 +241,8 @@ def scan(stack: Path, table: cns_versions.Table, warden: str, skip: Sequence[str
                 for h in dict.fromkeys(_HEX.findall(line)):
                     hits = [c for c in commits if c.startswith(h)] if len(h) >= 7 else []
                     if len(hits) == 1 and not _CNS_PIN.search(line) and _CLAIM.search(line):
-                        r = commits[hits[0]]
-                        add("cns-commit", h, "current" if r.ref == table.current.ref else f"behind ({r.ref})")
+                        named = commits[hits[0]]
+                        add("cns-commit", h, "current" if named.ref == table.current.ref else f"behind ({named.ref})")
                     elif _WARDEN_WORD.search(line) and _CLAIM.search(line) and not _WARDEN_PIN.search(line) and not _CNS_PIN.search(line) \
                             and re.search(r"[a-f]", h) and re.search(r"\d", h) and h not in {c[:len(h)] for c in commits}:
                         add("warden-text", h, _warden_status(h, warden))
@@ -320,10 +320,10 @@ def markdown(sites: Sequence[Site], table: cns_versions.Table, warden: str, gene
         cns = [s for s in mine if s.kind == "cns-pin" and s.status != "templated"]
         behind = sorted({s.value for s in cns if s.status not in ("current", "intentional")})
         wd = sorted({f"{s.status}" for s in mine if s.kind == "warden-pin" and s.status != "templated"})
-        prose = sum(1 for s in mine if s.kind not in ("cns-pin", "warden-pin") and s.status != "current")
+        to_read = sum(1 for s in mine if s.kind not in ("cns-pin", "warden-pin") and s.status != "current")
         out.append(f"| {repo} | {sum(s.status == 'current' for s in cns)} | "
                    + (", ".join(f"{sum(s.status not in ('current', 'intentional') and s.value == v for s in cns)} at {v}"
-                                for v in behind) or "0") + f" | {', '.join(wd) or 'none'} | {prose} |")
+                                for v in behind) or "0") + f" | {', '.join(wd) or 'none'} | {to_read} |")
     out.append("")
     for repo in repos:
         mine = [s for s in sites if s.repo == repo]
