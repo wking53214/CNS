@@ -102,8 +102,10 @@
       "to_cns": "src/governance_gateway/cns_connector.py",
       "from_cns": "cns_composition/repo_gates.py"
     },
-    "Ecology": {
-      "exempt": "retired: the repository was deleted on 2026-11-13 and the owner decided on 2026-11-16 that it will not be restored"
+    "Ecology_reborn": {
+      "to_cns": "ecology_cns_connector.py",
+      "from_cns": "cns_composition/consumers.py",
+      "private": true
     },
     "GSA": {
       "to_cns": "gsa_cns_connector.py",
