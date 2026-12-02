@@ -75,7 +75,8 @@ These are the places a grep for `pyproject.toml` misses, found in the audit. Eac
 
 **Update, 2026-12-02, same day:** the 20 repositories below that were on `v4.3.0` were moved to `v4.4.0` on branch
 `ccr-074177dc-o7ik22` of each (one commit each, not merged), together with the stale prose claims listed. The findings
-are kept as they were measured. The only live pins still not current are the three Warden holds (ASSAY, SWIZZLE x2).
+are kept as they were measured. The three Warden holds (ASSAY, SWIZZLE x2) were then moved to `6e1d02b` on the same branches, so no live pin is
+not current.
 
 The correct CNS pin is `v4.4.0` (commit `3c3321710eba7549bd13ee4c7e227399e4021722`). The correct Warden pin is
 `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` (`contracts/warden-stack.json`).
@@ -119,11 +120,11 @@ its test and its docs) and `contracts/install-stack.txt` here. Off it:
 <!-- pin_sites:begin -->
 Generated 2026-12-02 by `python -m cns_composition.pin_sites`. Current CNS release: `v4.4.0` (commit `3c3321710eba7549bd13ee4c7e227399e4021722`). Correct Warden pin: `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576`.
 
-1379 sites in 39 repositories. 632 are live (not historical). 3 live pins are not current.
+1379 sites in 39 repositories. 632 are live (not historical). 0 live pins are not current.
 
 | Repository | CNS pins current | CNS pins not current | Warden pins | Prose lines to read |
 |---|---|---|---|---|
-| ASSAY | 7 | 0 | other (26d8128) | 13 |
+| ASSAY | 7 | 0 | current | 10 |
 | ATS | 2 | 0 | none | 1 |
 | BURNISH | 3 | 0 | current, intentional | 42 |
 | CCC | 1 | 0 | none | 4 |
@@ -154,7 +155,7 @@ Generated 2026-12-02 by `python -m cns_composition.pin_sites`. Current CNS relea
 | RACE | 0 | 0 | none | 2 |
 | sentinel_os | 1 | 0 | none | 6 |
 | STACK-Kernel | 0 | 0 | none | 2 |
-| SWIZZLE | 7 | 0 | other (26d8128), unpinned | 16 |
+| SWIZZLE | 7 | 0 | current | 14 |
 | TIE | 2 | 0 | none | 8 |
 | Triad-42 | 2 | 0 | none | 2 |
 | UAI-2 | 3 | 0 | none | 12 |
@@ -171,7 +172,7 @@ Pins (these move in an upgrade):
 |---|---|---|---|---|
 | README.md:182 | doc | cns-pin | `v4.4.0` | current |
 | pyproject.toml:35 | manifest | cns-pin | `v4.4.0` | current |
-| .github/workflows/tests.yml:53 | workflow | warden-pin | `26d8128ecd75c841125128533812763385dc7497` | other (26d8128) |
+| .github/workflows/tests.yml:53 | workflow | warden-pin | `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` | current |
 | assay_production/cns_connector.py:98 | code | cns-pin | `v4.4.0` | current |
 | assay_production/cns_connector.py:136 | code | cns-pin | `v4.4.0` | current |
 | tests/test_install_hints.py:21 | test | cns-pin | `v4.4.0` | current |
@@ -185,7 +186,7 @@ Prose, comments and asserted text that claim a pin, install or dependency. Read 
 | README.md | doc | 205 `e638e084467354e1d1bd37fa172686c1ae9230be` (behind), 205 `v4.4.0`, 207 `v1.9.0` (behind), 207 `v2.0.0` (behind), 207 `v2.1.0` (behind), 207 `v2.2.0` (behind), 207 `v4.4.0`, 207 `3c3321710eba7549bd13ee4c7e227399e4021722`, 207 `b13e5d2f9e0e4291725f82794b89117c3d840ac1` (behind) |
 | STACK.md | doc | 78 `v4.4.0` |
 | pyproject.toml | manifest | 34 `v4.4.0`, 76 `v1.9.0` (behind) |
-| .github/workflows/tests.yml | workflow | 54 `v1.0.0` (behind), 54 `v4.0.0` (behind), 54 `v4.4.0`; 54 Warden `26d8128ecd75c841125128533812763385dc7497` (other (26d8128)), 54 Warden `0339c09a69497be2d2fc34d71872c8c8616c6668` (other (0339c09)) |
+| .github/workflows/tests.yml | workflow | 54 `v1.0.0` (behind), 54 `v4.4.0`; 54 Warden `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` (current) |
 | tests/test_cns_assay_row.py | test | 3 `e638e084467354e1d1bd37fa172686c1ae9230be` (behind), 3 `v4.4.0` |
 | tests/test_readme_ledger.py | test | 77 `v2.0.0` (behind) |
 
@@ -719,8 +720,8 @@ Pins (these move in an upgrade):
 |---|---|---|---|---|
 | README.md:70 | doc | cns-pin | `v4.4.0` | current |
 | pyproject.toml:52 | manifest | cns-pin | `v4.4.0` | current |
-| .github/workflows/tests.yml:102 | workflow | warden-pin | `26d8128ecd75c841125128533812763385dc7497` | other (26d8128) |
-| .github/workflows/tests.yml:190 | workflow | warden-pin | `(none)` | unpinned |
+| .github/workflows/tests.yml:102 | workflow | warden-pin | `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` | current |
+| .github/workflows/tests.yml:190 | workflow | warden-pin | `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` | current |
 | Tests/test_cns_independence.py:25 | test | cns-pin | `v4.4.0` | current |
 | Tests/test_docs_install_hints.py:41 | test | cns-pin | `v4.4.0` | current |
 | Tests/test_docs_install_hints.py:54 | test | cns-pin | `v4.4.0` | current |
@@ -733,8 +734,8 @@ Prose, comments and asserted text that claim a pin, install or dependency. Read 
 |---|---|---|
 | README.md | doc | 69 `v4.4.0`, 75 `v1.9.0` (behind), 75 `v2.0.0` (behind), 123 `v1.0.0` (behind), 123 `v4.4.0`, 123 `3c3321710eba7549bd13ee4c7e227399e4021722`, 199 `v2.0.0` (behind), 199 `v2.1.0` (behind), 199 `v2.2.0` (behind); 158 Warden `36fc4dc` (other (36fc4dc)), 212 Warden `3f35dad` (other (3f35dad)) |
 | pyproject.toml | manifest | 51 `3c3321710eba7549bd13ee4c7e227399e4021722` |
-| .github/workflows/tests.yml | workflow | 35 `v4.4.0`, 95 `v1.9.0` (behind), 103 `v1.0.0` (behind), 103 `v4.0.0` (behind); 103 Warden `26d8128ecd75c841125128533812763385dc7497` (other (26d8128)) |
-| docs/IMPLEMENTATION_STATUS.md | doc | 15 `v1.0.0` (behind), 15 `v4.1.0` (behind); 15 Warden `26d8128ecd75c841125128533812763385dc7497` (other (26d8128)), 23 Warden `1636e1a21f124eedbf6e158db95dc75344f4308d` (other (1636e1a)) |
+| .github/workflows/tests.yml | workflow | 35 `v4.4.0`, 95 `v1.9.0` (behind), 103 `v1.0.0` (behind), 191 `v1.0.0` (behind); 103 Warden `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` (current), 191 Warden `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` (current) |
+| docs/IMPLEMENTATION_STATUS.md | doc | 15 `v1.0.0` (behind), 15 `v4.4.0`; 15 Warden `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` (current), 15 Warden `26d8128` (other (26d8128)), 23 Warden `1636e1a21f124eedbf6e158db95dc75344f4308d` (other (1636e1a)) |
 
 Historical, never rewritten (30 lines in 1 files): `CHANGELOG.md`
 
