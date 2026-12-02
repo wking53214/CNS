@@ -268,10 +268,14 @@ def apply(stack: Path, table: cns_versions.Table, sites: Sequence[Site]) -> List
     old_commit = {r.ref: r.commit for r in table.releases}
     changed: List[str] = []
     todo: Dict[tuple, List[Site]] = {}
+    #: the release each repository's own pin is at: a bare tag is moved only when it names that release, so a Warden
+    #: tag, an older release named in a comment, or a sibling's version is never mistaken for the CNS pin
+    own = {(s.repo, s.value) for s in sites if s.kind == "cns-pin" and s.klass != "historical"
+           and s.status.startswith("behind")}
     for s in sites:
         if s.klass == "historical" or not s.status.startswith("behind"):
             continue
-        if s.kind == "cns-pin" or (s.kind == "cns-version" and s.klass != "doc"):
+        if s.kind == "cns-pin" or (s.kind == "cns-version" and s.klass != "doc" and (s.repo, s.value) in own):
             todo.setdefault((s.repo, s.file), []).append(s)
     for (repo, rel), group in sorted(todo.items()):
         path = Path(stack) / repo / rel

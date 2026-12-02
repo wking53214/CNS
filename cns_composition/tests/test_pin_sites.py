@@ -193,3 +193,14 @@ def test_apply_also_moves_a_bare_tag_in_a_test_or_comment_but_not_a_sentence_abo
     assert (s / "A/tests/test_a.py").read_text() == (
         'PINNED_TAG = "v4.4.0"\nOLD = "v4.3.0"  # it was v4.3.0 until today\nimport cns\n')
     assert (s / "A/README.md").read_text() == 'CNS is "v4.3.0" here, pinned.\n'
+
+
+def test_apply_moves_a_bare_tag_only_when_it_names_the_release_the_repository_pins(tmp_path):
+    s = stack_of(tmp_path)
+    put(s, "A", "pyproject.toml", f'"cns @ {URL}@v4.3.0"\n')
+    put(s, "A", ".github/w.yml", "# CNS v2.3.0 was the tag when Warden v2.3.0 was cut; pinned to tag v2.3.0 here\n")
+    put(s, "A", "tests/test_a.py", 'import cns\nPIN = "v4.3.0"\nWARDEN = "v2.3.0"\n')
+    t = table(tmp_path)
+    ps.apply(s, t, ps.scan(s, t, W_NEW))
+    assert (s / "A/.github/w.yml").read_text() == "# CNS v2.3.0 was the tag when Warden v2.3.0 was cut; pinned to tag v2.3.0 here\n"
+    assert (s / "A/tests/test_a.py").read_text() == 'import cns\nPIN = "v4.4.0"\nWARDEN = "v2.3.0"\n'
