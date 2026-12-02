@@ -180,3 +180,16 @@ def test_markdown_keeps_the_text_around_its_markers_and_groups_prose_by_file(tmp
     assert text.startswith("hand written head\n") and text.endswith("hand written tail\n") and "old" not in text
     ps.write_markdown(doc, body)
     assert doc.read_text(encoding="utf-8") == text
+
+
+def test_apply_also_moves_a_bare_tag_in_a_test_or_comment_but_not_a_sentence_about_the_past(tmp_path):
+    s = stack_of(tmp_path)
+    put(s, "A", "pyproject.toml", f'# used. Pinned to tag v4.3.0.\n"cns @ {URL}@v4.3.0"\n')
+    put(s, "A", "tests/test_a.py", 'PINNED_TAG = "v4.3.0"\nOLD = "v4.3.0"  # it was v4.3.0 until today\nimport cns\n')
+    put(s, "A", "README.md", 'CNS is "v4.3.0" here, pinned.\n')
+    t = table(tmp_path)
+    ps.apply(s, t, ps.scan(s, t, W_NEW))
+    assert (s / "A/pyproject.toml").read_text() == f'# used. Pinned to tag v4.4.0.\n"cns @ {URL}@v4.4.0"\n'
+    assert (s / "A/tests/test_a.py").read_text() == (
+        'PINNED_TAG = "v4.4.0"\nOLD = "v4.3.0"  # it was v4.3.0 until today\nimport cns\n')
+    assert (s / "A/README.md").read_text() == 'CNS is "v4.3.0" here, pinned.\n'

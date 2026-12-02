@@ -79,6 +79,9 @@ _VERSION = re.compile(r"(?<![\w.])v?(\d+\.\d+\.\d+)(?![\w.]*\d)")
 _CLAIM = re.compile(r"(?i)\b(pin|pinned|pins|pinning|depends|dependency|install|installs|installed|requires|required|"
                     r"current|currently|tested|extra|tag|tagged|checkout|checked out)\b")
 _QUOTED_TAG = re.compile(r"""["'`]v(\d+\.\d+\.\d+)["'`]""")
+_TAG_WORD = re.compile(r"(?i)\btags?\s+`?v(\d+\.\d+\.\d+)")
+#: wording that says a version is the past, so apply leaves the line alone
+_PAST = re.compile(r"(?i)\b(was|until|from|moved|before|older|previously|then|since|used to|were)\b")
 _HEX = re.compile(r"(?<![0-9A-Za-z])([0-9a-f]{7,40})(?![0-9A-Za-z])")
 _HISTORICAL = re.compile(
     r"(?i)(^|/)(changelog[^/]*|history|releases?|migrations?|evidence|decisions|archive)(/|\.|$)|\.(patch|diff)$")
@@ -229,7 +232,8 @@ def scan(stack: Path, table: cns_versions.Table, warden: str, skip: Sequence[str
                             "current" if versions[v].ref == table.current.ref else f"behind ({versions[v].ref})")
                 elif not pinned and has_cns and not _CNS_WORD.search(line) and klass != "doc":
                     # a bare tag in a file that is about CNS: `PINNED_TAG = "v4.3.0"` carries no CNS word of its own
-                    seen = {m.group(1) for m in _QUOTED_TAG.finditer(line)}
+                    seen = {m.group(1) for m in _QUOTED_TAG.finditer(line)} | \
+                        {m.group(1) for m in _TAG_WORD.finditer(line)}
                     seen = {v for v in seen if v in versions and cns_versions._key(v) >= floor}
                     for v in sorted(seen, key=cns_versions._key):
                         add("cns-version", versions[v].ref,
@@ -253,25 +257,38 @@ def stale(sites: Sequence[Site]) -> List[Site]:
 
 
 def apply(stack: Path, table: cns_versions.Table, sites: Sequence[Site]) -> List[str]:
-    """Rewrite each behind cns-pin line outside the historical class to the current release. Returns what changed."""
+    """Rewrite what is mechanical, outside the historical class, from an older release to the current one:
+
+      a cns-pin line (its ref, the `# vX = <commit>` comment and the old commit on that line), and
+      a bare tag in a manifest, workflow, test or code file (`PINNED_TAG = "v4.3.0"`, "Pinned to tag v4.3.0") unless
+      the line says it is the past ("was", "until", "from").
+
+    Prose in a doc is a worklist and is not touched. Returns what changed, one line each."""
+    cur = table.current
     old_commit = {r.ref: r.commit for r in table.releases}
     changed: List[str] = []
     todo: Dict[tuple, List[Site]] = {}
     for s in sites:
-        if s.kind == "cns-pin" and s.klass != "historical" and s.status.startswith("behind"):
+        if s.klass == "historical" or not s.status.startswith("behind"):
+            continue
+        if s.kind == "cns-pin" or (s.kind == "cns-version" and s.klass != "doc"):
             todo.setdefault((s.repo, s.file), []).append(s)
     for (repo, rel), group in sorted(todo.items()):
         path = Path(stack) / repo / rel
         lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
         for s in group:
             before = lines[s.line - 1]
-            after = before.replace(f"@{s.value}", f"@{table.current.ref}")
-            after = after.replace(s.value, table.current.ref) if s.value in after else after
-            if s.value in old_commit and old_commit[s.value] in after:
-                after = after.replace(old_commit[s.value], table.current.commit)
+            if s.kind == "cns-pin":
+                after = before.replace(f"@{s.value}", f"@{cur.ref}").replace(f"# {s.value} =", f"# {cur.ref} =")
+            elif _PAST.search(before):
+                continue
+            else:
+                after = re.sub(rf"(?<![\w.]){re.escape(s.value)}(?!\w)", cur.ref, before)
+            if old_commit.get(s.value, "-") in after:
+                after = after.replace(old_commit[s.value], cur.commit)
             if after != before:
                 lines[s.line - 1] = after
-                changed.append(f"{repo}/{rel}:{s.line}: {s.value} -> {table.current.ref}")
+                changed.append(f"{repo}/{rel}:{s.line}: {s.value} -> {cur.ref}")
         path.write_text("".join(lines), encoding="utf-8")
     return changed
 
