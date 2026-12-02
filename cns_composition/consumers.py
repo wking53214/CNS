@@ -66,8 +66,7 @@ REQUIRED: Mapping[str, Imports] = {
         "cns.governance": ("IdentityContext", "TrustLevel"),
     },
     "OBSERVE": {
-        "cns.gate": ("GateOutcome", "GatePosition", "subject_digest"),
-        "cns.perception": ("CallOutcome", "CallPercept", "EmotionalState", "FrictionEvent"),
+        "cns.gate": (),
     },
     "observe-perceive": {
         "cns": (),
