@@ -73,6 +73,10 @@ These are the places a grep for `pyproject.toml` misses, found in the audit. Eac
 
 ## Audit, 2026-12-02
 
+**Update, 2026-12-02, same day:** the 20 repositories below that were on `v4.3.0` were moved to `v4.4.0` on branch
+`ccr-074177dc-o7ik22` of each (one commit each, not merged), together with the stale prose claims listed. The findings
+are kept as they were measured. The only live pins still not current are the three Warden holds (ASSAY, SWIZZLE x2).
+
 The correct CNS pin is `v4.4.0` (commit `3c3321710eba7549bd13ee4c7e227399e4021722`). The correct Warden pin is
 `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576` (`contracts/warden-stack.json`).
 
@@ -115,47 +119,47 @@ its test and its docs) and `contracts/install-stack.txt` here. Off it:
 <!-- pin_sites:begin -->
 Generated 2026-12-02 by `python -m cns_composition.pin_sites`. Current CNS release: `v4.4.0` (commit `3c3321710eba7549bd13ee4c7e227399e4021722`). Correct Warden pin: `6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576`.
 
-1372 sites in 39 repositories. 625 are live (not historical). 34 live pins are not current.
+1379 sites in 39 repositories. 632 are live (not historical). 3 live pins are not current.
 
 | Repository | CNS pins current | CNS pins not current | Warden pins | Prose lines to read |
 |---|---|---|---|---|
 | ASSAY | 7 | 0 | other (26d8128) | 13 |
-| ATS | 0 | 2 at v4.3.0 | none | 2 |
+| ATS | 2 | 0 | none | 1 |
 | BURNISH | 3 | 0 | current, intentional | 42 |
-| CCC | 0 | 1 at v4.3.0 | none | 6 |
-| CCCb | 0 | 2 at v4.3.0 | none | 4 |
+| CCC | 1 | 0 | none | 4 |
+| CCCb | 2 | 0 | none | 4 |
 | CNS | 3 | 0 | current | 144 |
-| Conservation_Kernel | 0 | 1 at v4.3.0 | none | 8 |
-| DGK | 0 | 1 at v4.3.0 | none | 1 |
-| DIT | 0 | 1 at v4.3.0 | none | 3 |
+| Conservation_Kernel | 1 | 0 | none | 6 |
+| DGK | 1 | 0 | none | 1 |
+| DIT | 1 | 0 | none | 3 |
 | DRAFTER | 1 | 0 | current | 13 |
-| Enforcer | 0 | 1 at v4.3.0 | none | 7 |
+| Enforcer | 1 | 0 | none | 5 |
 | experimental | 2 | 0 | none | 3 |
-| fortress-kernel | 0 | 1 at v4.3.0 | none | 3 |
-| GEMS | 0 | 2 at v4.3.0 | none | 6 |
+| fortress-kernel | 1 | 0 | none | 1 |
+| GEMS | 2 | 0 | none | 2 |
 | ghost_tools | 7 | 0 | none | 14 |
-| Governance_Gateway | 0 | 1 at v4.3.0 | none | 19 |
-| GSA | 0 | 2 at v4.3.0 | none | 0 |
-| GSA-815 | 0 | 2 at v4.3.0 | none | 7 |
-| HERALD | 0 | 1 at v4.3.0 | none | 8 |
+| Governance_Gateway | 1 | 0 | none | 15 |
+| GSA | 2 | 0 | none | 0 |
+| GSA-815 | 2 | 0 | none | 5 |
+| HERALD | 1 | 0 | none | 6 |
 | interconnected_alpha | 2 | 0 | none | 0 |
 | interconnected_beta | 2 | 0 | none | 2 |
 | interconnected_delta | 2 | 0 | none | 2 |
 | interconnected_zeta | 2 | 0 | none | 1 |
 | JUDGE | 2 | 0 | current | 24 |
-| Link | 1 | 0 | none | 2 |
-| OBSERVE | 0 | 3 at v4.3.0 | none | 1 |
-| observe-perceive | 0 | 2 at v4.3.0 | none | 28 |
-| PERCEIVE | 0 | 1 at v4.3.0 | none | 0 |
+| Link | 1 | 0 | none | 0 |
+| OBSERVE | 3 | 0 | none | 0 |
+| observe-perceive | 2 | 0 | none | 21 |
+| PERCEIVE | 1 | 0 | none | 0 |
 | RACE | 0 | 0 | none | 2 |
-| sentinel_os | 0 | 1 at v4.3.0 | none | 6 |
+| sentinel_os | 1 | 0 | none | 6 |
 | STACK-Kernel | 0 | 0 | none | 2 |
 | SWIZZLE | 7 | 0 | other (26d8128), unpinned | 16 |
-| TIE | 0 | 2 at v4.3.0 | none | 8 |
-| Triad-42 | 0 | 2 at v4.3.0 | none | 2 |
-| UAI-2 | 2 | 1 at v4.0.0 | none | 11 |
-| URE | 0 | 1 at v4.3.0 | none | 0 |
-| WARDEN | 3 | 0 | none | 19 |
+| TIE | 2 | 0 | none | 8 |
+| Triad-42 | 2 | 0 | none | 2 |
+| UAI-2 | 3 | 0 | none | 12 |
+| URE | 1 | 0 | none | 0 |
+| WARDEN | 3 | 0 | none | 15 |
 | WATCHER_MCU | 2 | 0 | current | 16 |
 | ZTS | 3 | 0 | none | 16 |
 
@@ -193,14 +197,14 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| requirements-cns.txt:2 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| test_ats_cns_independence.py:18 | test | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| requirements-cns.txt:2 | manifest | cns-pin | `v4.4.0` | current |
+| test_ats_cns_independence.py:18 | test | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 13 `v4.3.0` (behind), 88 `v4.3.0` (behind) |
+| README.md | doc | 13 `v4.4.0`, 88 `v4.3.0` (behind) |
 
 ### BURNISH
 
@@ -239,16 +243,16 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:20 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:20 | manifest | cns-pin | `v4.4.0` | current |
 | tests/test_cns_independence.py:424 | test | cns-pin | `{PINNED_TAG}` | templated |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 139 `v2.3.0` (behind), 139 `41592fb` (behind), 183 `v4.3.0` (behind), 258 `v4.3.0` (behind) |
+| README.md | doc | 139 `v2.3.0` (behind), 139 `41592fb` (behind), 183 `v4.4.0`, 258 `v4.3.0` (behind) |
 | pyproject.toml | manifest | 18 `v4.3.0` (behind) |
-| tests/test_cns_independence.py | test | 21 `v4.3.0` (behind) |
+| tests/test_cns_independence.py | test | 21 `v4.4.0` |
 
 ### CCCb
 
@@ -256,8 +260,8 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:18 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| tests/test_cns_independence.py:103 | test | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:18 | manifest | cns-pin | `v4.4.0` | current |
+| tests/test_cns_independence.py:103 | test | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
@@ -320,15 +324,15 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:21 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:21 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 17 `v4.0.0` (behind), 17 `v4.1.0` (behind), 17 `c84ef8c` (behind), 125 `v4.0.0` (behind), 125 `v4.2.0` (behind), 125 `v4.3.0` (behind) |
-| pyproject.toml | manifest | 19 `v4.3.0` (behind) |
-| tests/test_cns_independence.py | test | 23 `v4.3.0` (behind) |
+| README.md | doc | 17 `v4.0.0` (behind), 17 `v4.1.0` (behind), 17 `c84ef8c` (behind), 125 `v4.0.0` (behind), 125 `v4.2.0` (behind), 125 `v4.3.0` (behind), 125 `v4.4.0` |
+| pyproject.toml | manifest | 19 `v4.4.0` |
+| tests/test_cns_independence.py | test | 23 `v4.4.0` |
 
 Historical, never rewritten (2 lines in 1 files): `CHANGELOG.md`
 
@@ -338,7 +342,7 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:16 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:16 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
@@ -352,7 +356,7 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:23 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:23 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
@@ -385,14 +389,14 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| .github/workflows/tests.yml:45 | workflow | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| .github/workflows/tests.yml:45 | workflow | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 14 `v4.0.0` (behind), 14 `v4.1.0` (behind), 14 `v4.3.0` (behind), 19 `v4.0.0` (behind), 19 `v4.1.0` (behind) |
-| docs/CNS_INTEGRATION.md | doc | 49 `v4.3.0` (behind), 49 `3f033c3d4dbefefdc8e1517696466de8cc7932f5` (behind) |
+| README.md | doc | 14 `v4.0.0` (behind), 14 `v4.1.0` (behind), 14 `v4.3.0` (behind), 14 `v4.4.0`, 19 `v4.0.0` (behind), 19 `v4.1.0` (behind) |
+| docs/CNS_INTEGRATION.md | doc | 49 `v4.4.0`, 49 `3c3321710eba7549bd13ee4c7e227399e4021722` |
 
 ### experimental
 
@@ -415,15 +419,15 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:33 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:33 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
 | README.md | doc | 13 `v4.3.0` (behind) |
-| pyproject.toml | manifest | 30 `v4.3.0` (behind) |
-| test_fortress_cns_independence.py | test | 22 `v4.3.0` (behind) |
+| pyproject.toml | manifest | 30 `v4.4.0` |
+| test_fortress_cns_independence.py | test | 22 `v4.4.0` |
 
 ### GEMS
 
@@ -431,17 +435,17 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:26 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| .github/workflows/tests.yml:34 | workflow | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:26 | manifest | cns-pin | `v4.4.0` | current |
+| .github/workflows/tests.yml:34 | workflow | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 41 `v4.0.0` (behind), 41 `v4.1.0` (behind), 81 `v4.3.0` (behind) |
-| pyproject.toml | manifest | 24 `v4.3.0` (behind) |
-| .github/workflows/tests.yml | workflow | 29 `v4.3.0` (behind) |
-| tests/test_cns_independence.py | test | 28 `v4.3.0` (behind) |
+| README.md | doc | 41 `v4.0.0` (behind), 41 `v4.1.0` (behind), 81 `v4.4.0` |
+| pyproject.toml | manifest | 24 `v4.4.0` |
+| .github/workflows/tests.yml | workflow | 29 `v4.4.0` |
+| tests/test_cns_independence.py | test | 28 `v4.4.0` |
 
 ### ghost_tools
 
@@ -475,7 +479,7 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:19 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:19 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
@@ -483,9 +487,9 @@ Prose, comments and asserted text that claim a pin, install or dependency. Read 
 |---|---|---|
 | DOCUMENTATION_CROSSWALK.md | doc | 53 `v2.3.0` (behind), 66 `v4.0.0` (behind) |
 | EXECUTION_REPORT.md | doc | 48 `v1.5.1` (behind), 48 `v2.3.0` (behind), 72 `v2.3.0` (behind), 95 `v2.3.0` (behind), 107 `v2.3.0` (behind) |
-| README.md | doc | 236 `v4.3.0` (behind), 238 `v3.0.0` (behind), 238 `v4.0.0` (behind), 238 `v4.1.0` (behind), 238 `v4.2.0` (behind), 238 `v4.3.0` (behind), 262 `v4.0.0` (behind), 267 `v4.0.0` (behind), 267 `v4.1.0` (behind), 269 `v4.3.0` (behind) |
-| pyproject.toml | manifest | 17 `v4.3.0` (behind) |
-| tests/test_cns_independence.py | test | 25 `v4.3.0` (behind) |
+| README.md | doc | 236 `v4.4.0`, 238 `v3.0.0` (behind), 238 `v4.0.0` (behind), 238 `v4.1.0` (behind), 238 `v4.2.0` (behind), 238 `v4.3.0` (behind), 262 `v4.0.0` (behind), 267 `v4.0.0` (behind), 267 `v4.1.0` (behind), 269 `v4.4.0` |
+| pyproject.toml | manifest | 17 `v4.4.0` |
+| tests/test_cns_independence.py | test | 25 `v4.4.0` |
 
 ### GSA
 
@@ -493,8 +497,8 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| requirements-cns.txt:2 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| test_cns_independence.py:20 | test | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| requirements-cns.txt:2 | manifest | cns-pin | `v4.4.0` | current |
+| test_cns_independence.py:20 | test | cns-pin | `v4.4.0` | current |
 
 ### GSA-815
 
@@ -502,16 +506,16 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| README.md:61 | doc | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| requirements.txt:25 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| README.md:61 | doc | cns-pin | `v4.4.0` | current |
+| requirements.txt:25 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
 | DEPENDENCIES.md | doc | 29 `v4.1.0` (behind), 29 `v4.3.0` (behind), 32 `v2.3.0` (behind) |
-| README.md | doc | 72 `v2.3.0` (behind), 72 `v4.0.0` (behind), 94 `v4.1.0` (behind) |
-| requirements.txt | manifest | 22 `v4.3.0` (behind) |
+| README.md | doc | 72 `v2.3.0` (behind), 72 `v4.0.0` (behind), 94 `v4.4.0` |
+| requirements.txt | manifest | 22 `v4.4.0` |
 
 Historical, never rewritten (2 lines in 1 files): `docs/CHANGELOG.md`
 
@@ -521,14 +525,14 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:21 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:21 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 80 `v4.3.0` (behind), 107 `v4.1.0` (behind), 108 `v4.0.0` (behind), 108 `v4.1.0` (behind), 113 `v4.1.0` (behind), 113 `v4.2.0` (behind), 113 `v4.3.0` (behind) |
-| pyproject.toml | manifest | 19 `v4.3.0` (behind) |
+| README.md | doc | 80 `v4.4.0`, 107 `v4.1.0` (behind), 108 `v4.0.0` (behind), 108 `v4.1.0` (behind), 113 `v4.1.0` (behind), 113 `v4.2.0` (behind), 113 `v4.3.0` (behind), 113 `v4.4.0` |
+| pyproject.toml | manifest | 19 `v4.4.0` |
 
 ### interconnected_alpha
 
@@ -621,7 +625,7 @@ Prose, comments and asserted text that claim a pin, install or dependency. Read 
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 217 `v4.4.0`, 234 `v4.1.0` (behind), 234 `c84ef8c` (behind) |
+| README.md | doc | 217 `v4.4.0`, 234 `v4.4.0`, 234 `3c33217` |
 
 ### OBSERVE
 
@@ -629,15 +633,15 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| cns_connector.py:80 | code | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| requirements-cns.txt:2 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| test_cns_pin.py:10 | test | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| cns_connector.py:80 | code | cns-pin | `v4.4.0` | current |
+| requirements-cns.txt:2 | manifest | cns-pin | `v4.4.0` | current |
+| test_cns_pin.py:10 | test | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 16 `v4.1.0` (behind) |
+| README.md | doc | 16 `v4.4.0` |
 
 ### observe-perceive
 
@@ -645,8 +649,8 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:60 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| requirements-demo.txt:27 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:60 | manifest | cns-pin | `v4.4.0` | current |
+| requirements-demo.txt:27 | manifest | cns-pin | `v4.4.0` | current |
 | test_cns_governed_decision.py:175 | test | cns-pin | `{CNS_PIN}` | templated |
 | test_cns_governed_decision_demo.py:230 | test | cns-pin | `{CNS_PIN}` | templated |
 
@@ -655,12 +659,12 @@ Prose, comments and asserted text that claim a pin, install or dependency. Read 
 | File | Class | Lines (the release each names) |
 |---|---|---|
 | README.md | doc | 185 `v2.2.0` (behind), 185 `v4.3.0` (behind) |
-| production_profile.py | code | 56 `v4.0.0` (behind), 56 `v4.3.0` (behind) |
-| pyproject.toml | manifest | 57 `v4.3.0` (behind), 57 `c84ef8c` (behind), 58 `ce6bd05` (behind) |
-| requirements-demo.txt | manifest | 14 `v4.3.0` (behind), 14 `c84ef8c` (behind), 25 `v2.3.0` (behind) |
+| production_profile.py | code | 56 `v4.0.0` (behind), 56 `v4.4.0` |
+| pyproject.toml | manifest | 57 `v4.4.0`, 57 `3c33217`, 58 `ce6bd05` (behind) |
+| requirements-demo.txt | manifest | 14 `v4.4.0`, 14 `3c33217`, 25 `v2.3.0` (behind) |
 | root_admission.py | code | 92 `v4.3.0` (behind) |
-| test_cns_governed_decision.py | test | 49 `v4.3.0` (behind) |
-| test_cns_governed_decision_demo.py | test | 47 `v4.3.0` (behind) |
+| test_cns_governed_decision.py | test | 49 `v4.4.0` |
+| test_cns_governed_decision_demo.py | test | 47 `v4.4.0` |
 | docs/CNS_GOVERNED_DECISION_DEMO.md | doc | 9 `v4.0.0` (behind), 27 `v0.1.0` (behind), 27 `v4.0.0` (behind) |
 | docs/race/DEPENDENCY_COMPATIBILITY_REPORT.md | doc | 1 `v2.3.0` (behind), 3 `v2.3.0` (behind), 11 `v0.1.0` (behind), 11 `v2.2.0` (behind), 11 `v2.3.0` (behind), 31 `v2.3.0` (behind), 31 `41592fb` (behind), 36 `v2.3.0` (behind), 41 `v2.3.0` (behind) |
 | docs/race/GOVERNED_EXECUTION_PROFILE.md | doc | 17 `v2.3.0` (behind), 17 `v4.0.0` (behind), 17 `v4.3.0` (behind) |
@@ -673,7 +677,7 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:17 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:17 | manifest | cns-pin | `v4.4.0` | current |
 
 ### RACE
 
@@ -689,7 +693,7 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| sentinel_os/requirements.txt:37 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| sentinel_os/requirements.txt:37 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
@@ -740,15 +744,15 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:18 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| tests/test_cns_independence.py:101 | test | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:18 | manifest | cns-pin | `v4.4.0` | current |
+| tests/test_cns_independence.py:101 | test | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| BUILD_STATUS.md | doc | 21 `v4.1.0` (behind), 25 `v4.1.0` (behind), 25 `v4.2.0` (behind), 25 `v4.3.0` (behind) |
-| README.md | doc | 51 `v4.0.0` (behind), 51 `v4.1.0` (behind), 52 `v4.2.0` (behind), 52 `v4.3.0` (behind) |
+| BUILD_STATUS.md | doc | 21 `v4.1.0` (behind), 25 `v4.1.0` (behind), 25 `v4.2.0` (behind), 25 `v4.3.0` (behind), 25 `v4.4.0` |
+| README.md | doc | 51 `v4.0.0` (behind), 51 `v4.1.0` (behind), 52 `v4.2.0` (behind), 52 `v4.3.0` (behind), 52 `v4.4.0` |
 
 ### Triad-42
 
@@ -756,8 +760,8 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:20 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
-| tests/test_cns_independence.py:111 | test | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:20 | manifest | cns-pin | `v4.4.0` | current |
+| tests/test_cns_independence.py:111 | test | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
 
@@ -772,7 +776,7 @@ Pins (these move in an upgrade):
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
 | README_ENGINEERING.md:411 | doc | cns-pin | `v4.4.0` | current |
-| UAI_CNS_INTEGRATION_BOUNDARY.md:49 | doc | cns-pin | `v4.0.0` | behind (v4.0.0) |
+| UAI_CNS_INTEGRATION_BOUNDARY.md:49 | doc | cns-pin | `v4.4.0` | current |
 | pyproject.toml:15 | manifest | cns-pin | `v4.4.0` | current |
 
 Prose, comments and asserted text that claim a pin, install or dependency. Read each: some are history ("it was v4.2.0 until"), some are a stale claim.
@@ -782,7 +786,7 @@ Prose, comments and asserted text that claim a pin, install or dependency. Read 
 | CLAIM_EVIDENCE_CROSSWALK.md | doc | 84 `v4.0.0` (behind) |
 | README.md | doc | 28 `v4.4.0` |
 | README_ENGINEERING.md | doc | 485 `v4.0.0` (behind) |
-| UAI_CNS_INTEGRATION_BOUNDARY.md | doc | 6 `v4.0.0` (behind), 6 `eabe6c7` (behind), 50 `eabe6c72d71557b6327b80b42b0afab572acce80` (behind) |
+| UAI_CNS_INTEGRATION_BOUNDARY.md | doc | 6 `v4.0.0` (behind), 6 `eabe6c7` (behind), 50 `v4.0.0` (behind), 50 `3c3321710eba7549bd13ee4c7e227399e4021722`, 50 `eabe6c72d71557b6327b80b42b0afab572acce80` (behind) |
 | pyproject.toml | manifest | 13 `v4.0.0` (behind) |
 | docs/AUDIT_2026-11-17.md | doc | 18 `v4.0.0` (behind), 18 `eabe6c72d71557b6327b80b42b0afab572acce80` (behind) |
 | docs/QUICKSTART.md | doc | 20 `v4.4.0` |
@@ -794,7 +798,7 @@ Pins (these move in an upgrade):
 
 | Where | Class | Kind | Value | Status |
 |---|---|---|---|---|
-| pyproject.toml:39 | manifest | cns-pin | `v4.3.0` | behind (v4.3.0) |
+| pyproject.toml:39 | manifest | cns-pin | `v4.4.0` | current |
 | tests/test_cns_independence.py:96 | test | cns-pin | `v` | templated |
 
 ### WARDEN
@@ -811,14 +815,14 @@ Prose, comments and asserted text that claim a pin, install or dependency. Read 
 
 | File | Class | Lines (the release each names) |
 |---|---|---|
-| README.md | doc | 38 `v1.0.0` (behind), 38 `v4.0.0` (behind), 38 `v4.1.0` (behind), 80 `v4.4.0`, 104 `v4.2.0` (behind) |
+| README.md | doc | 38 `v1.0.0` (behind), 38 `v4.0.0` (behind), 38 `v4.1.0` (behind), 80 `v4.4.0`, 104 `v4.4.0` |
 | STACK.md | doc | 49 `v4.4.0`, 79 `v4.4.0`, 81 `v2.3.0` (behind), 81 `v4.4.0`; 81 Warden `f16c2ec` (other (f16c2ec)), 81 Warden `b20c76c` (other (b20c76c)) |
 | pyproject.toml | manifest | 27 `3c3321710eba7549bd13ee4c7e227399e4021722` |
 | .github/workflows/tests.yml | workflow | 24 `v4.4.0`, 25 `v4.4.0`, 27 `v4.4.0`, 27 `3c33217` |
 | docs/LIFECYCLE.md | doc | 435 `v4.3.0` (behind) |
-| docs/LIMITS.md | doc | 22 `v2.0.0` (behind), 22 `v2.1.0` (behind), 22 `v4.3.0` (behind), 76 `v4.3.0` (behind) |
+| docs/LIMITS.md | doc | 22 `v2.0.0` (behind), 22 `v2.1.0` (behind), 22 `v4.4.0`, 76 `v4.4.0` |
 | docs/STABILITY_v1.md | doc | 36 `v2.0.0` (behind) |
-| docs/VERIFICATION.md | doc | 23 `v2.3.0` (behind), 23 `v4.3.0` (behind); 23 Warden `03eca66` (other (03eca66)) |
+| docs/VERIFICATION.md | doc | 23 `v2.3.0` (behind), 23 `v4.4.0`; 23 Warden `03eca66` (other (03eca66)) |
 | docs/WHAT_WORKS.md | doc | 66 `v2.0.0` (behind), 66 `v2.1.0` (behind) |
 | tests/test_ghost_severity.py | test | 32 `v2.0.0` (behind) |
 
