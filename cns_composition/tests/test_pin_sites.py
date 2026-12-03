@@ -204,3 +204,12 @@ def test_apply_moves_a_bare_tag_only_when_it_names_the_release_the_repository_pi
     ps.apply(s, t, ps.scan(s, t, W_NEW))
     assert (s / "A/.github/w.yml").read_text() == "# CNS v2.3.0 was the tag when Warden v2.3.0 was cut; pinned to tag v2.3.0 here\n"
     assert (s / "A/tests/test_a.py").read_text() == 'import cns\nPIN = "v4.4.0"\nWARDEN = "v2.3.0"\n'
+
+
+def test_a_warden_checkout_with_no_ref_is_intentional_only_when_it_says_it_floats_on_purpose(tmp_path):
+    s = stack_of(tmp_path)
+    wf = ".github/workflows/t.yml"
+    put(s, "A", wf, f"      - with:\n          repository: wking53214/Warden\n          # {ps.FLOATING}\n          path: w\n")
+    put(s, "B", wf, "      - with:\n          repository: wking53214/Warden\n          path: w\n")
+    got = {(x.repo, x.status) for x in run(tmp_path) if x.kind == "warden-pin"}
+    assert got == {("A", "intentional"), ("B", "unpinned")}

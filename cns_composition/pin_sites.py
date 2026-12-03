@@ -59,6 +59,8 @@ DEFAULT_STACK_MANIFEST = ROOT / "contracts" / "warden-stack.json"
 DEFAULT_EXCEPTIONS = ROOT / "contracts" / "pin-exceptions.json"
 #: this tool's own output is not a site, or the document would list itself
 SELF_OUTPUT = "docs/CNS_PINS.md"
+#: written in a comment under a Warden checkout that has no ref on purpose (a job that reports drift on the default branch)
+FLOATING = "pin_sites: floating on purpose"
 #: nor are this tool, its test and its exceptions file, which name pins as examples
 SELF_FILES = {SELF_OUTPUT, "cns_composition/pin_sites.py", "cns_composition/tests/test_pin_sites.py",
               "contracts/pin-exceptions.json"}
@@ -219,12 +221,14 @@ def scan(stack: Path, table: cns_versions.Table, warden: str, skip: Sequence[str
                     add("warden-pin", m.group("ref"), _warden_status(m.group("ref"), warden))
                 if klass == "workflow" and _WARDEN_CHECKOUT.search(line):
                     ref = ""
+                    floats = False
                     for later in lines[i + 1:i + 4]:
                         r = _REF_LINE.match(later)
                         if r:
                             ref = r.group("ref")
                             break
-                    add("warden-pin", ref or "(none)", _warden_status(ref, warden))
+                        floats = floats or FLOATING in later
+                    add("warden-pin", ref or "(none)", "intentional" if floats and not ref else _warden_status(ref, warden))
                 if not pinned and _CNS_WORD.search(line) and _CLAIM.search(line):
                     seen = {v for v in (m.group(1) for m in _VERSION.finditer(line)) if v in versions}
                     for v in sorted(seen, key=cns_versions._key):
