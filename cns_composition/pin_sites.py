@@ -92,7 +92,7 @@ _TAG_WORD = re.compile(r"(?i)\btags?\s+`?v(\d+\.\d+\.\d+)")
 _PAST = re.compile(r"(?i)\b(was|until|from|moved|before|older|previously|then|since|used to|were)\b")
 _HEX = re.compile(r"(?<![0-9A-Za-z])([0-9a-f]{7,40})(?![0-9A-Za-z])")
 _HISTORICAL = re.compile(
-    r"(?i)(^|/)(changelog[^/]*|history|releases?|migrations?|evidence|decisions|archive)(/|\.|$)|\.(patch|diff)$")
+    r"(?i)(^|/)(changelog[^/]*|history|releases?|migrations?|evidence|decisions|archive|snapshots?)(/|\.|$)|\.(patch|diff)$")
 _MANIFEST = re.compile(r"(?i)(^|/)(pyproject\.toml|setup\.(py|cfg)|[^/]*requirements[^/]*\.txt|tox\.ini)$")
 
 

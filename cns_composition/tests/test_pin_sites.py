@@ -265,3 +265,10 @@ def test_a_submodule_that_points_at_a_stack_repository_is_listed(tmp_path):
     stack = stack_of(tmp_path)
     put(stack, "R", ".gitmodules", '[submodule "v"]\n\tpath = v\n\turl = https://github.com/wking53214/sentinel_os.git\n')
     assert [(s.kind, s.value) for s in run(tmp_path) if s.kind == "submodule"] == [("submodule", "sentinel_os")]
+
+
+def test_a_retired_repository_snapshot_is_history_and_never_stale(tmp_path):
+    stack = stack_of(tmp_path)
+    put(stack, "Graveyard", "x/2026-01-01-retirement/snapshot/requirements.txt", f"cns @ {URL}@v4.3.0\n")
+    assert ps.classify("x/2026-01-01-retirement/snapshot/requirements.txt") == "historical"
+    assert ps.stale(run(tmp_path)) == []
