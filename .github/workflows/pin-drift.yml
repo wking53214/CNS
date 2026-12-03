@@ -1,0 +1,68 @@
+# Is any public repository still pinned to an older CNS than the table says is current, or to the wrong Warden?
+#
+# stack.yml reads the five circuit repositories and the released ones. Every other repository that pins CNS was read
+# by nobody, so a release left seventeen of them on the old tag until a person went looking. This reads all of them:
+# it lists the account's public, non-archived repositories from the GitHub API (so a repository created tomorrow is
+# read tomorrow without an edit here), clones each one with its submodules, and runs `pin_sites --check`, which
+# fails, and prints the file and line, for every live pin that is not the current release, every Warden checkout
+# that is not the commit contracts/warden-stack.json names, and every CNS checkout with no ref. History
+# (changelogs, migrations) is never a failure, and a deliberate hold is a row in contracts/pin-exceptions.json.
+#
+# WHEN. The moment a release is recorded (a push to main that changes contracts/cns-releases.json, or a tag push),
+# so the worklist exists before anyone has to ask for it, and weekly, because a repository can drift without a
+# change here. The run is red until every repository is on the release. That is the point: the upgrade is not
+# finished while this is red. The runbook is docs/CNS_PINS.md.
+#
+# WHAT IT CANNOT SEE. Private repositories, an unmerged branch, and a pin spelled in a way pin_sites has no pattern for
+# (the corpus in cns_composition/tests/test_pin_sites.py lists the spellings it knows). A new spelling is added there
+# first, as a failing case.
+#
+# TRUST. The token can only read. The clones carry no credential, and nothing from the clones is run: pin_sites only
+# reads their text. No expression from the event is spliced into a shell: values reach a script through env.
+name: pin-drift
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - contracts/cns-releases.json
+      - contracts/warden-stack.json
+      - contracts/pin-exceptions.json
+    tags:
+      - "v*"
+  schedule:
+    - cron: "37 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pin-drift:
+    name: pin-drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          path: hub
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Clone every public, non-archived repository of the account
+        working-directory: hub
+        env:
+          OWNER: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m cns_composition.pin_fleet --owner "$OWNER" --dest ../fleet
+      - name: Every live CNS pin is the current release and every Warden pin is the manifest's
+        working-directory: hub
+        run: python -m cns_composition.pin_sites --stack ../fleet --check --markdown ../pin-report.md
+      - name: The worklist, on the run page
+        if: always()
+        run: |
+          if [ -f pin-report.md ]; then cat pin-report.md >> "$GITHUB_STEP_SUMMARY"; fi

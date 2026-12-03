@@ -1,0 +1,11 @@
+{
+  "schema": "pin-exceptions/1",
+  "about": "Places that name an older CNS release or another Warden commit on purpose. cns_composition.pin_sites reports them as intentional instead of stale. A row is added only when the file says why it holds, or the owner does; each carries that reason.",
+  "exceptions": [
+    {"repo": "ZTS", "file": ".github/workflows/tests.yml", "why": "the job installs CNS 3.0.0 over the pinned release on purpose, to hold the dock's acceptance of major 3 (the workflow comment says so)"},
+    {"repo": "BURNISH", "file": "tests/planted/", "why": "planted wrong pins: the answer key the BURNISH git-pin check must catch"},
+    {"repo": "BURNISH", "file": "tests/test_provenance.py", "why": "a test input that holds an old pin to check how it is read"},
+    {"repo": "CNS", "file": "cns_composition/tests/fixtures/", "why": "the spine pyproject fixtures are frozen at the v2.3.0 text they were measured on"},
+    {"repo": "CNS", "file": "chains/spine_run.py", "why": "writes the v2.3.0 pyproject text the spine run was recorded against"}
+  ]
+}
