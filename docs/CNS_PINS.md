@@ -34,6 +34,43 @@ repository, run that repository's suite, then commit.
 
 Deliberate holds are in `contracts/pin-exceptions.json` with the reason; the check reports them as `intentional`.
 
+## The next release, step by step
+
+1. Cut and record the release in CNS: `python -m cns_composition.release --record vX.Y.Z`, then `install_stack`, then
+   `release --check`. Merge it. Merging a change to `contracts/cns-releases.json` starts the `pin-drift` workflow, which is
+   red from that moment until every public repository is on the release. Its run page is the worklist.
+2. Check out every public, non-archived repository into one folder (`python -m cns_composition.pin_fleet --owner NAME
+   --dest DIR` does it, submodules included), then plan: `python -m cns_composition.pin_upgrade --stack DIR --owner NAME`.
+3. Do it: add `--execute`. Each repository gets a branch from `origin/main`, the mechanical edits, one commit that lists
+   the tests it changed, a push and a pull request. Nothing is merged.
+4. A repository that vendors another one that is also moving (the plan says so) waits: merge the vendored one, then
+   `git submodule update --remote` in the other. pip refuses two different `cns` pins in one install.
+5. Read the prose worklist the report prints (`pin_sites --markdown`), fix what is a stale claim, leave what is history.
+6. Merge. Watch `pin-drift` go green. A green run is the finish line; a document that says it is done is not.
+
+Private repositories are the one set `pin-drift` cannot read: run the same two commands in a checkout that holds them
+(no `--skip`) and keep that report in a private place, since the names must not appear in a public file.
+
+## What is and is not guaranteed
+
+Guaranteed by a test or a gate, not by a promise:
+
+- Every spelling of a CNS pin this library has met (an `@tag` URL, ssh or https, `cns==`, an archive, tree or blob link,
+  a workflow checkout of the CNS repository, a pin in a vendored submodule) is a case in
+  `cns_composition/tests/test_pin_sites.py`, is found, is moved by `--apply`, and fails `--check` if it is behind.
+- A release cannot be recorded and then forgotten: `pin-drift` runs on the record, on every tag, weekly, and by hand, over
+  the owner's whole public set read from the account (a new repository is read the day it exists), and it fails if the
+  list is empty or any repository cannot be cloned.
+- A deliberate hold is a row with a reason in `contracts/pin-exceptions.json`, or a marker comment on a floating Warden
+  checkout. Nothing else is excused.
+
+Not guaranteed, and why:
+
+- A new way of writing a pin that nobody has met. The fix is a failing case in the corpus first, then the pattern.
+- Prose with no claim word ("pin", "install", "requires", "tested"). It is listed only when it has one.
+- Private repositories, unmerged branches and pull requests (see above).
+- A copy of a pin outside git: a wiki, a Docker image, a package index entry.
+
 ## Where pins hide
 
 These are the places a grep for `pyproject.toml` misses, found in the audit. Each is a line the next upgrade must touch.
@@ -113,7 +150,7 @@ its test and its docs) and `contracts/install-stack.txt` here. Off it:
 
 ## Not covered
 
-- Five private repositories were not read. Run the command in a checkout that holds them, with no `--skip`.
+- Five private repositories were not read by the audit below, and `pin-drift` cannot read them either. See the steps above.
 - Prose is found when a line says CNS (or Warden) and also pins, installs, requires or tests something. A sentence
   that names the release without those words is not found; read the README of any repository you are unsure of.
 - The tool reads default branches as cloned. A branch or open pull request that has already moved a pin is not seen.
