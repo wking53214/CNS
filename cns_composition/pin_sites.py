@@ -71,7 +71,13 @@ _SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".mypy_cac
 
 _CNS_PIN = re.compile(r"(?i)wking53214/cns(?:\.git)?@(?P<ref>[0-9A-Za-z._/{}$-]+)")
 _WARDEN_PIN = re.compile(r"(?i)wking53214/warden(?:\.git)?@(?P<ref>[0-9A-Za-z._/{}$-]+)")
-_WARDEN_CHECKOUT = re.compile(r"(?i)repository:\s*wking53214/warden\b")
+_CHECKOUT = re.compile(r"(?i)repository:\s*wking53214/(?P<repo>warden|cns)\b")
+#: a link or archive that names a release: github.com/.../CNS/archive/refs/tags/v4.3.0.zip, /tree/v4.3.0, /releases/tag/v4.3.0
+_CNS_LINK = re.compile(r"(?i)wking53214/cns/(?:archive/(?:refs/tags/)?|tree/|blob/|releases/(?:download|tag)/)"
+                       r"(?P<ref>v\d+\.\d+\.\d+)")
+#: `cns==4.3.0`, `cns[extra]~=4.3.0`: pip's own spelling of an exact pin (a `>=` floor is not a pin and is not matched)
+_CNS_SPEC = re.compile(r"(?i)(?<![\w/.-])cns(?:\[[\w,.-]+\])?\s*(?:===|==|~=)\s*(?P<ver>\d+\.\d+\.\d+)")
+_SUBMODULE = re.compile(r"(?i)^\s*url\s*=\s*\S*wking53214/(?P<name>[\w.-]+?)(?:\.git)?\s*$")
 _REF_LINE = re.compile(r"^\s*ref:\s*(?P<ref>[0-9A-Za-z._/{}$-]+)")
 _CNS_WORD = re.compile(r"(?i)(?<![\w/.-])cns(?![\w-])")
 _WARDEN_WORD = re.compile(r"(?i)(?<![\w/.-])warden(?![\w-])")
@@ -86,7 +92,7 @@ _TAG_WORD = re.compile(r"(?i)\btags?\s+`?v(\d+\.\d+\.\d+)")
 _PAST = re.compile(r"(?i)\b(was|until|from|moved|before|older|previously|then|since|used to|were)\b")
 _HEX = re.compile(r"(?<![0-9A-Za-z])([0-9a-f]{7,40})(?![0-9A-Za-z])")
 _HISTORICAL = re.compile(
-    r"(?i)(^|/)(changelog[^/]*|history|releases?|migrations?|evidence|decisions|archive)(/|\.|$)|\.(patch|diff)$")
+    r"(?i)(^|/)(changelog[^/]*|history|releases?|migrations?|evidence|decisions|archive|snapshots?)(/|\.|$)|\.(patch|diff)$")
 _MANIFEST = re.compile(r"(?i)(^|/)(pyproject\.toml|setup\.(py|cfg)|[^/]*requirements[^/]*\.txt|tox\.ini)$")
 
 
@@ -198,6 +204,7 @@ def scan(stack: Path, table: cns_versions.Table, warden: str, skip: Sequence[str
             if folder.name == "CNS" and rel in SELF_FILES:
                 continue
             klass = classify(rel)
+            name = rel.rsplit("/", 1)[-1]
             has_cns = bool(_CNS_WORD.search(text))
             floor = cns_versions._key(table.floor)
             excused = _excused(folder.name, rel, exceptions)
@@ -219,16 +226,35 @@ def scan(stack: Path, table: cns_versions.Table, warden: str, skip: Sequence[str
                     add("cns-pin", m.group("ref"), _cns_status(m.group("ref"), table))
                 for m in _WARDEN_PIN.finditer(line):
                     add("warden-pin", m.group("ref"), _warden_status(m.group("ref"), warden))
-                if klass == "workflow" and _WARDEN_CHECKOUT.search(line):
+                for m in _CNS_LINK.finditer(line):
+                    pinned = True
+                    add("cns-pin", m.group("ref"), _cns_status(m.group("ref"), table))
+                for m in _CNS_SPEC.finditer(line):
+                    pinned = True
+                    add("cns-pin", "v" + m.group("ver"), _cns_status("v" + m.group("ver"), table))
+                if name == ".gitmodules":
+                    sm = _SUBMODULE.match(line)
+                    if sm:
+                        add("submodule", sm.group("name"), "current")
+                co = _CHECKOUT.search(line) if klass == "workflow" else None
+                if co:
                     ref = ""
                     floats = False
-                    for later in lines[i + 1:i + 4]:
+                    ref_n = n
+                    for k, later in enumerate(lines[i + 1:i + 4]):
                         r = _REF_LINE.match(later)
                         if r:
                             ref = r.group("ref")
+                            ref_n = n + 1 + k
                             break
                         floats = floats or FLOATING in later
-                    add("warden-pin", ref or "(none)", "intentional" if floats and not ref else _warden_status(ref, warden))
+                    if co.group("repo").lower() == "warden":
+                        add("warden-pin", ref or "(none)",
+                            "intentional" if floats and not ref else _warden_status(ref, warden))
+                    else:
+                        pinned = True
+                        add("cns-pin", ref or "(none)", "intentional" if floats and not ref else
+                            ("unpinned" if not ref else _cns_status(ref, table)), _n=ref_n)
                 if not pinned and _CNS_WORD.search(line) and _CLAIM.search(line):
                     seen = {v for v in (m.group(1) for m in _VERSION.finditer(line)) if v in versions}
                     for v in sorted(seen, key=cns_versions._key):
@@ -288,6 +314,10 @@ def apply(stack: Path, table: cns_versions.Table, sites: Sequence[Site]) -> List
             before = lines[s.line - 1]
             if s.kind == "cns-pin":
                 after = before.replace(f"@{s.value}", f"@{cur.ref}").replace(f"# {s.value} =", f"# {cur.ref} =")
+                if after == before:
+                    # not an `@ref` pin: `cns==4.3.0`, an archive or tree link, or a checkout's `ref:` line
+                    after = re.sub(rf"(?<![\w.])(v?){re.escape(s.value.lstrip('v'))}(?![\w.]*\d)",
+                                   lambda m: cur.ref if m.group(1) else cur.ref.lstrip("v"), before)
             elif _PAST.search(before):
                 continue
             else:

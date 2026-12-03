@@ -213,3 +213,62 @@ def test_a_warden_checkout_with_no_ref_is_intentional_only_when_it_says_it_float
     put(s, "B", wf, "      - with:\n          repository: wking53214/Warden\n          path: w\n")
     got = {(x.repo, x.status) for x in run(tmp_path) if x.kind == "warden-pin"}
     assert got == {("A", "intentional"), ("B", "unpinned")}
+
+
+CORPUS = [
+    # one line per spelling of a CNS pin seen or plausible, each with the file it lives in and what the scan must say
+    ("pyproject.toml", 'dependencies = ["cns @ git+https://github.com/wking53214/CNS.git@v4.3.0"]', "v4.3.0"),
+    ("requirements-demo.txt", "cns @ git+ssh://git@github.com/wking53214/CNS.git@v4.3.0", "v4.3.0"),
+    ("requirements.txt", "git+https://github.com/wking53214/CNS@v4.3.0#egg=cns", "v4.3.0"),
+    ("requirements-cns.txt", "cns==4.3.0", "v4.3.0"),
+    ("setup.cfg", "    cns[extra]~=4.3.0", "v4.3.0"),
+    ("docs/install.md", "https://github.com/wking53214/CNS/archive/refs/tags/v4.3.0.zip", "v4.3.0"),
+    ("docs/install.md", "see https://github.com/wking53214/CNS/tree/v4.3.0/contracts", "v4.3.0"),
+    (".github/workflows/ci.yml", "        run: pip install 'cns @ git+https://github.com/wking53214/CNS.git@v4.3.0'", "v4.3.0"),
+    ("tests/test_pin.py", 'assert "wking53214/CNS.git@v4.3.0" in text', "v4.3.0"),
+]
+
+
+@pytest.mark.parametrize("name,line,value", CORPUS)
+def test_every_known_spelling_of_a_cns_pin_is_found_and_moved(tmp_path, name, line, value):
+    stack = stack_of(tmp_path)
+    put(stack, "R", name, line + "\n")
+    hits = [s for s in run(tmp_path) if s.kind == "cns-pin"]
+    assert [(s.value, s.status) for s in hits] == [(value, "behind (v4.3.0)")]
+    if ps.classify(name) != "doc":
+        assert ps.stale(hits) == hits
+    ps.apply(stack, table(tmp_path), hits)
+    after = (stack / "R" / name).read_text(encoding="utf-8")
+    assert "4.3.0" not in after and "4.4.0" in after, after
+    assert [s.status for s in run(tmp_path) if s.kind == "cns-pin"] == ["current"]
+
+
+def test_a_gte_floor_is_not_a_pin(tmp_path):
+    stack = stack_of(tmp_path)
+    put(stack, "R", "requirements.txt", "cns>=4.3.0\n")
+    assert [s for s in run(tmp_path) if s.kind == "cns-pin"] == []
+
+
+def test_a_cns_checkout_in_a_workflow_is_graded_by_its_ref(tmp_path):
+    stack = stack_of(tmp_path)
+    put(stack, "R", ".github/workflows/a.yml",
+        "      - uses: actions/checkout@abc\n        with:\n          repository: wking53214/CNS\n          ref: v4.3.0\n")
+    put(stack, "S", ".github/workflows/a.yml",
+        "      - uses: actions/checkout@abc\n        with:\n          repository: wking53214/CNS\n")
+    got = {(s.repo, s.line, s.value, s.status) for s in run(tmp_path) if s.kind == "cns-pin"}
+    assert got == {("R", 4, "v4.3.0", "behind (v4.3.0)"), ("S", 3, "(none)", "unpinned")}
+    ps.apply(stack, table(tmp_path), [s for s in run(tmp_path) if s.kind == "cns-pin"])
+    assert "ref: v4.4.0" in (stack / "R" / ".github/workflows/a.yml").read_text(encoding="utf-8")
+
+
+def test_a_submodule_that_points_at_a_stack_repository_is_listed(tmp_path):
+    stack = stack_of(tmp_path)
+    put(stack, "R", ".gitmodules", '[submodule "v"]\n\tpath = v\n\turl = https://github.com/wking53214/sentinel_os.git\n')
+    assert [(s.kind, s.value) for s in run(tmp_path) if s.kind == "submodule"] == [("submodule", "sentinel_os")]
+
+
+def test_a_retired_repository_snapshot_is_history_and_never_stale(tmp_path):
+    stack = stack_of(tmp_path)
+    put(stack, "Graveyard", "x/2026-01-01-retirement/snapshot/requirements.txt", f"cns @ {URL}@v4.3.0\n")
+    assert ps.classify("x/2026-01-01-retirement/snapshot/requirements.txt") == "historical"
+    assert ps.stale(run(tmp_path)) == []

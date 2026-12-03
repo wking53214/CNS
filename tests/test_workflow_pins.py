@@ -23,7 +23,7 @@ USES = re.compile(r"(?m)^\s*(?:- )?uses: (?P<action>[^@\s]+)@(?P<ref>\S+)(?P<res
 
 
 def test_there_are_workflows_and_each_uses_something():
-    assert [p.name for p in WORKFLOWS] == ["chains.yml", "ci.yml", "links.yml", "repin.yml", "stack.yml"]
+    assert [p.name for p in WORKFLOWS] == ["chains.yml", "ci.yml", "links.yml", "pin-drift.yml", "repin.yml", "stack.yml"]
     assert all(USES.search(p.read_text(encoding="utf-8")) for p in WORKFLOWS)
 
 
