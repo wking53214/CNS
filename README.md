@@ -88,9 +88,9 @@ receiver's **own** grant allows it, and a person's approval is bound to one deci
 | CNS checks (explicit, contracted) | CNS never decides |
 |---|---|
 | The object has exactly the declared shape and value profile | Whether the contents are true |
-| Who signed it, and that it is unchanged (canonical digest, Ed25519) | Whether a recommendation is right |
+| That it is unchanged (canonical digest, here). Who signed it (Ed25519, checked in UAI-2, not here) | Whether a recommendation is right |
 | That a reply answers exactly this object (digest binding) | Whether an action should happen |
-| That a message is fresh and not replayed (receiver's own ledger) | Who is permitted to act (the receiver's grants do that) |
+| That a message is fresh and not replayed (checked in UAI-2 against the receiver's own ledger, not here) | Who is permitted to act (the receiver's grants do that) |
 | That terms, disclosures and evidence match what was agreed | Anything on behalf of a participant's own policy |
 | That native and CNS-added information stay distinguishable | Truth, fairness or safety of what is exchanged |
 
