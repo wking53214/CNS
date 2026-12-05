@@ -2,7 +2,7 @@
   "schema": "released-seats/1",
   "repos": {
     "DRAFTER": "04b817e2486bd4dbfbd1dd4ead32ca29d6ce37cd",
-    "BURNISH": "a5a68c26979524fd52d2bb1d8f6417e435be662d",
+    "BURNISH": "0a27f728d1d42f8ce56ef88f069fe0399482da41",
     "WATCHER_MCU": "6b751baf80cc67379c99edc5f7b9c845eb15416a"
   }
 }
