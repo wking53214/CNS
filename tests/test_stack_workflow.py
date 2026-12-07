@@ -22,8 +22,8 @@ WORKFLOW = (ROOT / ".github" / "workflows" / "stack.yml").read_text(encoding="ut
 MANIFEST = json.loads((ROOT / "contracts" / "warden-stack.json").read_text(encoding="utf-8"))
 INSTALL = (ROOT / "contracts" / "install-stack.txt").read_text(encoding="utf-8")
 
-CHECKOUT = "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2"
-SETUP_PYTHON = "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0"
+CHECKOUT = "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0"
+SETUP_PYTHON = "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0"
 HORSEMEN = "claude/horsemen-production-status-5wsndb"
 
 
@@ -115,6 +115,18 @@ def test_the_extra_pins_are_the_ones_install_stack_gives_for_python_3_12():
     assert "matplotlib==3.11.2" in INSTALL and "'pytest>=8'" in INSTALL
 
 
+GITLEAKS = ("run: hub/.github/scripts/install-gitleaks.sh 8.28.0 "
+            "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb")
+
+
+@pytest.mark.parametrize("workflow", ["stack.yml", "repin.yml"])
+def test_gitleaks_is_installed_by_its_pinned_digest_before_the_canary_runs(workflow):
+    """Without gitleaks, Ghost's secrets check is only partly measured and the canary ends ACCEPT_UNVERIFIED."""
+    text = (ROOT / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+    assert text.count(GITLEAKS) == 1, workflow
+    assert text.index(GITLEAKS) < text.index("python -m cns_composition.circuit_canary"), workflow
+    assert (ROOT / ".github" / "scripts" / "install-gitleaks.sh").is_file()
+
 def test_the_workflow_names_no_repository_of_its_own():
     """It reads the manifest, so adding a repository there needs no edit here."""
     checkout = step("Check out the five repositories")
@@ -150,6 +162,14 @@ def test_the_steps_run_in_the_order_that_makes_each_one_meaningful():
              *CHECKS[2:]]
     assert [position(f) for f in order] == sorted(position(f) for f in order)
     assert position("actions/checkout") < position("actions/setup-python") < position(order[0])
+
+
+def test_the_circuit_runs_this_checkouts_cns_after_the_release_checks_and_before_the_canary():
+    """Warden's isolated seats ignore PYTHONPATH, so without this a shape change runs two CNS versions at once."""
+    reinstall = "python -m pip install --no-deps --force-reinstall ."
+    block = step(reinstall)
+    assert "working-directory: hub" in block and f"run: {reinstall}\n" in block + "\n"
+    assert position(CHECKS[5]) < position(reinstall) < position(CHECKS[6])
 
 
 @pytest.mark.parametrize("command", CHECKS)

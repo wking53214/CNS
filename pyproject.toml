@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cns"
-version = "4.0.0"
+version = "4.4.0"
 description = "Central nervous system: the contracts every repo in the library joins on."
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
@@ -16,7 +16,7 @@ dependencies = []
 # export key with it, and the chains workflow installs this extra. Nothing in the packages imports it.
 crypto = ["cryptography>=42"]
 anthropic = ["anthropic>=0.116.0,<1"]
-dev = ["pytest>=7", "mypy>=1.8", "ruff==0.17.2", "cryptography>=42", "anthropic>=0.116.0,<1"]
+dev = ["pytest>=7", "mypy>=1.8", "ruff==0.17.2", "cryptography>=42", "anthropic>=0.116.0,<1", "pyyaml>=6"]
 
 [tool.setuptools.packages.find]
 # The wheel carries two packages. `cns` is the shapes package and stays

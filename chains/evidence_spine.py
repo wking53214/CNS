@@ -147,6 +147,7 @@ from ccc.models import ProvenanceStatus, RoadSignCategory
 from ccc.permission import WriteRequest
 from ccc.system import CCCSystem
 from cns.gate import GateOutcome, GateResult
+from cns_composition.figure_check import disagreements
 from cns_composition.evidence_trace import EvidenceTrace, problems
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cns_composition.decision_guard import DecisionGuard
@@ -240,7 +241,7 @@ class Read:
 
 
 def herald(text: str, source_id: str = "doc-1", gate: Optional[ConfidenceGate] = None, confirm: bool = False,
-           signing_key: Optional[Ed25519PrivateKey] = None) -> Read:
+           signing_key: Optional[Ed25519PrivateKey] = None, audience: str = "TIE") -> Read:
     """HERALD's governed run, then its export. With `confirm`, a named human signs off every refused claim first."""
     document = SourceDocument(source_id=source_id, text=text, standing=STANDING_RECORD)
     gate = gate if gate is not None else ConfidenceGate()
@@ -254,7 +255,8 @@ def herald(text: str, source_id: str = "doc-1", gate: Optional[ConfidenceGate] =
                 rationale="checked against the paper invoice"))
         decisions.append(gate.submit(claim, document=document, confirmation=confirmation))
     key = EXPORT_KEY if signing_key is None else signing_key
-    return Read(document, gate, claims, build_handoff(claims, decisions, document, export_signing_key=key).to_dict())
+    return Read(document, gate, claims, build_handoff(claims, decisions, document, export_signing_key=key,
+                                                         audience=audience).to_dict())
 
 
 def tie(export: dict, source_id: str, text: str) -> Tuple[list, str]:
@@ -577,6 +579,13 @@ def fresh_guard(clock: Callable[[], float] = time.time) -> DecisionGuard:
                          expected_seats=REQUIRED_SEATS, require_gate_types=True, clock=clock)
 
 
+def no_human_acts(request: object) -> bool:
+    """CCC's human verifier for these chains. They perform no human-only act on CCC (no ratify, erase, decide and the
+    rest), so it refuses every one: a human act reaching CCC here would be a defect, not a scenario. CCC refuses to
+    be built without a verifier (CCC c27b99b), and opting out would hide what CCC now guards."""
+    return False
+
+
 def fresh_ccc_guard() -> DecisionGuard:
     """A closed guard to give CCC as its `write_permission`: it opens, once, for the exact call CCC's seat judged, and
     only for a decision from a roster that seats every required seat. Policy, like READERS."""
@@ -701,7 +710,7 @@ def decide(read: Read, kernel: ConservationKernel, root: RootArtifact, entry: Do
                                                           accept_evidence_guard=is_evidence_guard,
                                                           require_statement_binding=True), root),
              ("Governance_Gateway", spine_gateway_gate(), entry),
-             ("CCC", CccGate(CCCSystem(write_permission=fresh_ccc_guard()) if system is None else system,
+             ("CCC", CccGate(CCCSystem(human_verifier=no_human_acts, write_permission=fresh_ccc_guard()) if system is None else system,
                              require_permission=True, accept_permission=is_write_permission),
               ccc or ccc_ingest(read.document.text, read.document.source_id)),
              ("HERALD", HeraldConfidenceGate(read.gate, document=read.document), read.amount())]
@@ -759,7 +768,8 @@ def stopped(refusal: str, **extra) -> Dict[str, object]:
 
 
 #: TIE's own words for the two refusals the seams rest on (tie.evidence.herald_intake).
-REFUSAL_PHRASES = {"different text": "read from different text", "export did not verify": "export did not verify"}
+REFUSAL_PHRASES = {"different text": "read from different text", "export did not verify": "export did not verify",
+                   "renamed source": "HERALD export is about source"}
 
 
 def _because(refusal: str) -> str:
@@ -767,7 +777,17 @@ def _because(refusal: str) -> str:
     return next((label for label, phrase in REFUSAL_PHRASES.items() if phrase in refusal), refusal)
 
 
+def held_for_figures(odd: list) -> Dict[str, object]:
+    """The document disagrees with itself about a figure, so nothing downstream is asked to judge it: a person looks.
+    This is a flag, not a verdict (see cns_composition.figure_check for what it can and can not see)."""
+    return {"outcome": "not reached", "allowed": False, "blocked_by": [], "tie_refused": False, "tie_evidence": 0,
+            "tie_source": [], "figures_disagree": [list(pair) for pair in odd]}
+
+
 def run(text: str = INVOICE, source_id: str = "doc-1") -> Dict[str, object]:
+    odd = disagreements(text)
+    if odd:
+        return held_for_figures(odd)
     read = herald(text, source_id)
     evidence, refusal = tie(read.export, source_id, text)
     if refusal:
@@ -775,6 +795,15 @@ def run(text: str = INVOICE, source_id: str = "doc-1") -> Dict[str, object]:
     kernel, root = kernel_root(evidence, source_id, text)
     entry = door(root, source_id)
     return facts(decide(read, kernel, root, entry), evidence, refusal, trace(read, source_id, text, evidence, root, entry))
+
+
+TRANSPOSED = ("Invoice INV-2207 dated 2026-03-04 came to $412.00 for the burst kitchen pipe. "
+              "Payment of $421.00 was received on 2026-03-11.")
+
+
+def transposed_figures_run() -> Dict[str, object]:
+    """One document states $412.00 and $421.00. Every stage would carry it faithfully; the figure check holds it."""
+    return run(TRANSPOSED, "doc-1")
 
 
 def export_to_other_text() -> Dict[str, object]:
@@ -791,7 +820,7 @@ def export_edited() -> Dict[str, object]:
 
 
 def export_relabelled() -> Dict[str, object]:
-    """HERALD read doc-1; TIE is told the same text is doc-7 and records it under that id."""
+    """HERALD read doc-1; TIE is told the same text is doc-7. TIE refuses: the export names the document it is about."""
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-7", INVOICE)
     kernel, root = kernel_root(evidence, "doc-7", INVOICE)
@@ -1054,7 +1083,7 @@ def ccc_deciding_registers_nothing() -> Dict[str, object]:
     """The roster allows the document. CCC's gate judged the ingest on a scratch copy, so its store is still empty."""
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
-    system = CCCSystem(write_permission=fresh_ccc_guard())
+    system = CCCSystem(human_verifier=no_human_acts, write_permission=fresh_ccc_guard())
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, door(root, "doc-1"), system=system)
     return facts(decided, evidence, refusal, ccc_artifacts=len(system.store.artifacts))
@@ -1068,7 +1097,7 @@ def door_refused_ccc_holds() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     guard = fresh_ccc_guard()
-    system, attempt_ = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+    system, attempt_ = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, tampered(door(root, "doc-1")), ccc=attempt_, system=system)
     opened = authorize(guard, decided[0])
@@ -1083,7 +1112,7 @@ def approved_ccc_ingest() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     guard = fresh_ccc_guard()
-    system, attempt_ = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+    system, attempt_ = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, door(root, "doc-1"), ccc=attempt_, system=system)
     opened = authorize(guard, decided[0])
@@ -1100,7 +1129,7 @@ def handmade_ccc_decision() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     guard = fresh_ccc_guard()
-    system, attempt_ = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+    system, attempt_ = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     real = decide(read, kernel, root, door(root, "doc-1"), ccc=attempt_, system=system)[0]
     copy = Decision(run=real.run, seats=real.seats, root=real.root, subject=real.subject)
@@ -1117,7 +1146,7 @@ def approval_used_for_another_ccc_document() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     guard = fresh_ccc_guard()
-    system, true_attempt = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+    system, true_attempt = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, door(root, "doc-1"), ccc=true_attempt, system=system)
     opened = authorize(guard, decided[0])
@@ -1136,7 +1165,7 @@ def approval_does_not_open_ccc_conclusions() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     guard = fresh_ccc_guard()
-    system, attempt_ = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+    system, attempt_ = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, door(root, "doc-1"), ccc=attempt_, system=system)
     opened = authorize(guard, decided[0])
@@ -1160,7 +1189,7 @@ def door_refused_ccc_finding_doors_hold() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     guard = fresh_ccc_guard()
-    system, attempt_ = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+    system, attempt_ = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, tampered(door(root, "doc-1")), ccc=attempt_, system=system)
     opened = authorize(guard, decided[0])
@@ -1177,7 +1206,7 @@ def approval_does_not_open_ccc_finding_doors() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     guard = fresh_ccc_guard()
-    system, attempt_ = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+    system, attempt_ = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, door(root, "doc-1"), ccc=attempt_, system=system)
     opened = authorize(guard, decided[0])
@@ -1233,7 +1262,7 @@ def approved_ccc() -> Tuple[Read, list, str, CCCSystem, Attempt, Tuple[Decision,
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     guard = fresh_ccc_guard()
-    system, attempt_ = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+    system, attempt_ = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, door(root, "doc-1"), ccc=attempt_, system=system)
     return read, evidence, refusal, system, attempt_, decided, authorize(guard, decided[0])
@@ -1303,7 +1332,7 @@ def ccc_without_permission_gets_no_approval() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
-    return facts(decide(read, kernel, root, door(root, "doc-1"), system=CCCSystem()), evidence, refusal)
+    return facts(decide(read, kernel, root, door(root, "doc-1"), system=CCCSystem(human_verifier=no_human_acts, allow_unguarded_writes=True)), evidence, refusal)
 
 
 def ccc_permissive_permission_gets_no_approval() -> Dict[str, object]:
@@ -1311,7 +1340,7 @@ def ccc_permissive_permission_gets_no_approval() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
-    return facts(decide(read, kernel, root, door(root, "doc-1"), system=CCCSystem(write_permission=lambda request: True)),
+    return facts(decide(read, kernel, root, door(root, "doc-1"), system=CCCSystem(human_verifier=no_human_acts, write_permission=lambda request: True)),
                  evidence, refusal)
 
 
@@ -1335,10 +1364,10 @@ def failed_write_gives_the_approval_back() -> Dict[str, object]:
     store would keep it used.)"""
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
-    seed = CCCSystem()
+    seed = CCCSystem(human_verifier=no_human_acts, allow_unguarded_writes=True)  # setup only: plants the source
     source = seed.ingest("Dana confirms the invoice is on file.", actor=CccActor.human("dana"), authorization_basis="on file")
     guard = fresh_ccc_guard()
-    system = CCCSystem(store=seed.store, write_permission=guard)
+    system = CCCSystem(human_verifier=no_human_acts, store=seed.store, write_permission=guard)
     attempt_ = ccc_ingest(INVOICE, "doc-1", source_material=(source.artifact_id,))
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
     decided = decide(read, kernel, root, door(root, "doc-1"), ccc=attempt_, system=system)
@@ -1468,7 +1497,7 @@ def dropped_agreement_is_refused() -> str:
     seats = [("HERALD", HeraldSourceGate()), ("TIE", TieIntakeGate(TRUSTED_KEYS)),
              ("Conservation_Kernel", CnsRootAdmissionGate(kernel, require_guard=True, require_evidence_guard=True,
                                                           require_statement_binding=True)),
-             ("Governance_Gateway", spine_gateway_gate()), ("CCC", CccGate(CCCSystem())),
+             ("Governance_Gateway", spine_gateway_gate()), ("CCC", CccGate(CCCSystem(human_verifier=no_human_acts, write_permission=fresh_ccc_guard()))),
              ("HERALD", HeraldConfidenceGate(read.gate, document=read.document))]
     try:
         SuperGate(seats, required=REQUIRED_SEATS)
@@ -1656,7 +1685,7 @@ def portable_ccc_ingest() -> Dict[str, object]:
     evidence, refusal = tie(read.export, "doc-1", INVOICE)
     with tempfile.TemporaryDirectory() as tmp:
         guard = portable_guard(reads_write, os.path.join(tmp, "spent.jsonl"))
-        system, attempt_ = CCCSystem(write_permission=guard), ccc_ingest(INVOICE, "doc-1")
+        system, attempt_ = CCCSystem(human_verifier=no_human_acts, write_permission=guard), ccc_ingest(INVOICE, "doc-1")
         kernel, root = kernel_root(evidence, "doc-1", INVOICE)
         signed = signed_decision(lambda: decide(read, kernel, root, door(root, "doc-1"), ccc=attempt_, system=system)[0])
         opened = authorize_remote(guard, signed)
@@ -1699,13 +1728,15 @@ SCENARIOS: List[Tuple[str, Callable[[], Dict[str, object]], Dict[str, object]]] 
      run, {"outcome": PASS, "allowed": True, "omega_source_checked": True}),
     ("SEAM HOLDS: the record HERALD read is handed to the roster relabelled as an attestation; same_subject cannot see standing, and HERALD's confidence gate refuses the claim against it",
      standing_relabelled, {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["herald_confidence"]}),
+    ("SEAM HOLDS: one document states $412.00 and $421.00 (two digits swapped); the figure check holds it for a person before anything downstream runs",
+     transposed_figures_run, {"outcome": "not reached", "allowed": False, "tie_refused": False,
+                              "figures_disagree": [["412.00", "421.00", "swapped digits"]]}),
     ("SEAM HOLDS: HERALD's export offered to TIE with different text is refused before anything downstream runs",
      export_to_other_text, {**NOT_REACHED, "tie_refused_because": "different text"}),
     ("SEAM HOLDS: HERALD's export edited after it was signed is refused by TIE",
      export_edited, {**NOT_REACHED, "tie_refused_because": "export did not verify"}),
-    ("SEAM HOLDS: HERALD read doc-1, TIE is told the same text is doc-7 and records it as doc-7; same_subject refuses it",
-     export_relabelled, {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["same_subject"], "tie_source": ["doc-7"],
-                          "one_document": False}),
+    ("SEAM HOLDS: HERALD read doc-1, TIE is told the same text is doc-7; TIE refuses it before anything downstream runs",
+     export_relabelled, {**NOT_REACHED, "tie_refused_because": "renamed source"}),
     ("SEAM HOLDS: HERALD judged the true invoice, kernel and gateway judged the inflated one; same_subject refuses it",
      mixed_run, {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["same_subject"],
                  "root_text_is_what_herald_read": False, "one_document": False}),
@@ -1892,6 +1923,14 @@ def export_signed_by_another_key() -> Dict[str, object]:
     return {"tie_refused": bool(refusal), "refused_as_untrusted": "not trusted" in refusal, "tie_evidence": len(evidence)}
 
 
+def export_addressed_to_someone_else() -> Dict[str, object]:
+    """HERALD signs a genuine export, but addressed to another receiver. TIE refuses it by name; nothing runs downstream."""
+    read = herald(INVOICE, "doc-1", audience="SomeoneElse")
+    evidence, refusal = tie(read.export, "doc-1", INVOICE)
+    return {"tie_refused": bool(refusal), "refused_as_wrong_audience": "addressed to" in refusal,
+            "tie_evidence": len(evidence)}
+
+
 def export_verified_in_another_process() -> Dict[str, object]:
     """A separate process holding only HERALD's public key verifies the export; it refuses an altered copy.
 
@@ -1951,6 +1990,8 @@ SCENARIOS.extend([
      caller_verifier_is_not_taken, {"caller_verifier_taken": False}),
     ("SEAM HOLDS: an export signed by a key TIE does not pin is refused by TIE, by name, before anything downstream runs",
      export_signed_by_another_key, {"tie_refused": True, "refused_as_untrusted": True, "tie_evidence": 0}),
+    ("SEAM HOLDS: a genuinely signed export addressed to another receiver is refused by TIE, by name, before anything downstream runs",
+     export_addressed_to_someone_else, {"tie_refused": True, "refused_as_wrong_audience": True, "tie_evidence": 0}),
     ("SEAM HOLDS: a separate process holding only HERALD's public key verifies the export, and refuses an altered copy",
      export_verified_in_another_process, {"honest_verified_elsewhere": True, "altered_refused_elsewhere": True,
                                           "answer_elsewhere": "verified"}),

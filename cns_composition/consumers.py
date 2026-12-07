@@ -44,7 +44,7 @@ Imports = Mapping[str, Tuple[str, ...]]
 REQUIRED: Mapping[str, Imports] = {
     "Link": {
         "cns.gate": ("GateOutcome",),
-        "cns_composition.ccc_admission": ("TriadOutput",),
+        "cns_composition.ccc_admission": ("TriadOutput", "UnrecordedTriadOutput", "text_digest"),
         "cns_composition.resubmission": ("ResubmissionGuard",),
         "cns_composition.triad_admission": ("AdmissionReceipt", "admit_candidates", "admit_with_receipts", "recheck", "use"),
     },
@@ -63,11 +63,10 @@ REQUIRED: Mapping[str, Imports] = {
     "ZTS": {
         "cns": (),
         "cns.gate": ("subject_digest",),
-        "cns.governance": ("IdentityContext",),
+        "cns.governance": ("IdentityContext", "TrustLevel"),
     },
     "OBSERVE": {
-        "cns.gate": ("GateOutcome", "GatePosition", "subject_digest"),
-        "cns.perception": ("CallOutcome", "CallPercept", "EmotionalState", "FrictionEvent"),
+        "cns.gate": (),
     },
     "observe-perceive": {
         "cns": (),
@@ -81,7 +80,7 @@ REQUIRED: Mapping[str, Imports] = {
     # gate tests cover the names (subject_digest, GateResult, GateOutcome, GatePosition, GateChain) they use.
     "TIE": {"cns.gate": ()},
     "CCCb": {"cns.gate": ()},
-    "Ecology": {"cns.gate": ()},
+    "Ecology_reborn": {"cns.gate": ()},
     "GSA": {"cns.gate": ()},
     "Triad-42": {"cns.gate": ()},
     "experimental": {"cns.gate": ()},

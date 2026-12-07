@@ -243,6 +243,8 @@ def record(root: Path, tag: str) -> List[str]:
         "by hand: name the tag in the README's list of released tags, and date the CHANGELOG entry",
         "then: python -m cns_composition.install_stack (the install file pins the current tag), and "
         "python -m cns_composition.release --check",
+        "then: every other repository that pins CNS has to move; the steps are in docs/CNS_PINS.md and the pin-drift "
+        "workflow lists what is left",
     ]
 
 

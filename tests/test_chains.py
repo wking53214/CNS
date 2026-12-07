@@ -37,7 +37,7 @@ def test_nothing_from_the_event_is_spliced_into_a_shell():
 
 def test_every_repository_the_chains_use_is_checked_out():
     declared = set(re.findall(r"repository: \$\{\{ github\.repository_owner \}\}/(\S+)", WORKFLOW))
-    assert declared == {"Governance_Gateway", "DGK", "DIT", "URE", "Ecology", "HERALD", "TIE", "Conservation_Kernel", "ccc", "UAI-2", *SPINE}
+    assert declared == {"Governance_Gateway", "DGK", "DIT", "URE", "Ecology_reborn", "HERALD", "TIE", "Conservation_Kernel", "ccc", "UAI-2", "SIGNET", *SPINE}
 
 
 def test_the_full_chain_names_only_repositories_whose_gate_ends_cns_declares():
@@ -64,7 +64,7 @@ def test_the_ecology_script_runs_with_ecology_and_dit_importable_and_nothing_els
     step = WORKFLOW.split("name: An Ecology answer, judged by DIT\n", 1)[1]
     assert "run: python hub/chains/ecology_answer.py" in step.split("\n      - ", 1)[0]
     path = re.search(r"PYTHONPATH: (.+)", step).group(1).split(":")
-    assert path == ["${{ github.workspace }}/stack/Ecology", "${{ github.workspace }}/stack/DIT/src"]
+    assert path == ["${{ github.workspace }}/stack/Ecology_reborn", "${{ github.workspace }}/stack/DIT/src"]
 
 
 def test_the_ecology_script_seats_only_dit_and_dit_declares_the_end_it_is_seated_at():
@@ -306,14 +306,14 @@ def test_every_spine_scenario_declares_an_expect_and_none_is_a_plain_string():
     assert "check_table(SCENARIOS)" in SPINE_RUN.read_text(encoding="utf-8")
 
 
-def test_the_ecology_checkout_may_fail_without_failing_the_job_and_its_step_runs_only_when_it_worked():
-    """Ecology was deleted on 2026-11-13 and is to be brought back: the other chains must keep running meanwhile."""
-    checkout = WORKFLOW.split("      - id: ecology\n", 1)[1].split("\n      - ", 1)[0]
-    assert "continue-on-error: true" in checkout and "/Ecology" in checkout and "path: stack/Ecology" in checkout
-    step = WORKFLOW.split("name: An Ecology answer, judged by DIT\n", 1)[1].split("\n      - ", 1)[0]
-    assert "if: steps.ecology.outcome == 'success'" in step and "run: python hub/chains/ecology_answer.py" in step
-    others = WORKFLOW.split("name: Four repositories, one chain", 1)[1]
-    assert "continue-on-error" not in others.replace(step, "").split("digest-second-language", 1)[0]
+def test_the_ecology_reborn_checkout_reads_with_its_own_read_only_token_and_no_step_of_the_job_may_fail_without_failing_it():
+    """Ecology came back as the private Ecology_reborn on 2026-12-02: its chain runs every time or the job fails."""
+    checkout = WORKFLOW.split("/Ecology_reborn\n", 1)[1].split("\n      - ", 1)[0]
+    assert "path: stack/Ecology_reborn" in checkout and "token: ${{ secrets.ECOLOGY_READ_TOKEN }}" in checkout
+    assert "persist-credentials: false" in checkout and WORKFLOW.count("secrets.") == 1
+    assert "id: ecology" not in WORKFLOW and "steps.ecology" not in WORKFLOW and ECOLOGY.exists()
+    job = WORKFLOW.split("\njobs:\n", 1)[1]
+    assert "continue-on-error" not in job.split("digest-second-language", 1)[0]
 
 
 def test_the_uai_to_ccc_script_runs_in_the_workflow_with_the_evidence_spines_repositories_and_states_what_each_scenario_must_produce():

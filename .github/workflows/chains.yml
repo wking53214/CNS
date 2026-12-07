@@ -5,18 +5,21 @@
 #                        DGK's perimeter are shown differently, which `same_subject` refuses.
 # chains/spine_run.py    interconnected alpha, zeta, beta and delta run for real, then checked at their seams by
 #                        cns_composition.spine_trace, leniently (seven scenarios) and strictly, from each stage's content with a
-#                        pipeline context and a delta verification receipt. 188 scenarios in all, counted from the runner: 43 checks
-#                        that hold, 131 attacks each naming the problem or refusal that should answer it (58 problems, 73 refusals),
-#                        and 14 gaps the check does not close, recorded as facts. They include the receipt signature (signed:, 14, and keys:, 2,
+#                        pipeline context and a delta verification receipt. 203 scenarios in all, counted from the runner: 50 checks
+#                        that hold, 140 attacks each naming the problem or refusal that should answer it (58 problems, 82 refusals),
+#                        and 13 gaps the check does not close, recorded as facts. They include the receipt signature (signed:, 14, and keys:, 2,
 #                        with delta's signing hook and the reference keys in chains/receipt_keys.py), the durable store across
 #                        separate processes (store:, 19, through chains/store_worker.py, with a real SIGKILL) and the verify
 #                        command as two processes (package:, 26, chains/make_package.py and chains/verify_package.py) and the domain packs (domain:, 14, a
-#                        second domain through all four stages and the pack contract's refusals). Each
+#                        second domain through all four stages and the pack contract's refusals) and the handoffs under interruption, failure, concurrency
+#                        and a stale sibling (handoff:, 4) and signed lock results (signed lock results:, 3) and the same slots filled by SIGNET running as its own process
+#                        (signet:, 8, through chains/signet_live.py, with the checker's trust memory; SIGNET is checked out at a pinned commit). Each
 #                        scenario declares an Expect (chains/spine_oracle.py): required problems, the only extras allowed, and
 #                        whether state may change.
 # chains/ecology_answer.py  an Ecology answer record judged by DIT's gates through cns_composition.super_gate, the
 #                        verdicts bound to the answer text and tied to Ecology's record by its answer hash. Six scenarios, one of
-#                        them a DIT gate left out of the request, which cns_composition.super_gate refuses as a breach.
+#                        them a DIT gate left out of the request, which cns_composition.super_gate refuses as a breach. Ecology
+#                        lives in the Ecology_reborn repository (Ecology was deleted on 2026-11-13 and brought back unchanged).
 # chains/evidence_spine.py  one document through HERALD, TIE, Conservation_Kernel, Governance_Gateway and CCC, then broken at
 #                        each seam. Fifty-two scenarios: forty-four seams that hold, three gaps stated as facts, four that cross
 #                        the process boundary as a signed decision, and the clean run. Four more checks follow them (three
@@ -30,15 +33,16 @@
 # spine-pinned           the same decision spine, but on the four commits contracts/spine-manifest.json names and nothing else.
 #                        The `chains` job above runs each repository's floating default branch, which is the drift detector;
 #                        this job runs the set the four repositories declare. It first holds every pin and every checkout to
-#                        the manifest (cns_composition.spine_manifest), then runs spine_run.py: all 188 scenarios, including the hardened
+#                        the manifest (cns_composition.spine_manifest), then runs spine_run.py: all 203 scenarios, including the hardened
 #                        components' refusals, the delta receipt, its signature and the file store. The manifest names the tips
-#                        alpha 4c3e122, zeta 7cee0a3, beta b247397 and delta e722497. Individual green CI is not this. It runs on Python 3.10 (the floor in
+#                        alpha 5a33b46, zeta 7069e7f, beta d42475b and delta e635b4a. Individual green CI is not this. It runs on Python 3.10 (the floor in
 #                        pyproject.toml) and 3.12, so the floor is exercised and not only declared.
 #
 # Each script exits 1 when a scenario differs from what it states, so this goes red the day a repository changes in a
 # way that breaks a chain: the failure points at the scenario, and the repositories' own suites cannot see it.
 #
-# TRUST. This runs code from other repositories, so the token is read-only and nothing here can write. The same model
+# TRUST. This runs code from other repositories, so the token is read-only and nothing here can write. The one secret,
+# ECOLOGY_READ_TOKEN, is read-only too and is used only to check out the private Ecology_reborn. The same model
 # as the circuit canary in repin.yml. It runs on a schedule, by hand, and on pull requests here that touch the chains
 # or the modules they exercise.
 name: chains
@@ -54,11 +58,13 @@ on:
       - cns/rowenum.py
       - cns_composition/decision_guard.py
       - cns_composition/evidence_trace.py
+      - cns_composition/figure_check.py
       - cns_composition/gate_chain.py
       - cns_composition/repo_gates.py
       - cns_composition/spine_trace.py
       - cns_composition/delivery.py
       - cns_composition/spine_manifest.py
+      - cns_composition/evidence_bundle.py
       - contracts/spine-manifest.json
       - contracts/digest-vectors.json
       - cns_composition/super_gate.py
@@ -73,88 +79,99 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           path: hub
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/Governance_Gateway
           path: stack/Governance_Gateway
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/DGK
           path: stack/DGK
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/DIT
           path: stack/DIT
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/URE
           path: stack/URE
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/interconnected_alpha
           path: stack/interconnected_alpha
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/interconnected_zeta
           path: stack/interconnected_zeta
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/interconnected_beta
           path: stack/interconnected_beta
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/interconnected_delta
           path: stack/interconnected_delta
           persist-credentials: false
-      # Ecology answered 404 on 2026-11-13 (deleted, to be brought back). Its checkout may fail without failing the job, and the
-      # Ecology step below runs only when this checkout worked, so the other chains keep running and Ecology's chain comes
-      # back by itself the day the repository does. Nothing else depends on it.
-      - id: ecology
-        continue-on-error: true
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # Ecology_reborn is private, so the job's own token cannot read it. ECOLOGY_READ_TOKEN is a fine-grained token
+      # with read-only Contents on Ecology_reborn and nothing else. Without it this checkout fails and so does the job,
+      # so Ecology's chain cannot stop running unnoticed.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          repository: ${{ github.repository_owner }}/Ecology
-          path: stack/Ecology
+          repository: ${{ github.repository_owner }}/Ecology_reborn
+          path: stack/Ecology_reborn
+          token: ${{ secrets.ECOLOGY_READ_TOKEN }}
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: ${{ github.repository_owner }}/SIGNET
+          path: stack/SIGNET
+          # Pinned to an exact commit, the keyholder the `signet:` scenarios start as its own process. Moving it is
+          # an explicit act: update this ref in both jobs together, after re-running the chains on the new commit.
+          ref: 5ccad9c9d4c7240a546d07c5dce3cc30a9ea3d86
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/HERALD
           path: stack/HERALD
+          # Pinned to an exact commit, not the moving main branch. Moving it
+          # is an explicit act: update this ref and HERALD_VERSION and
+          # HERALD_CODE_HASH below together (see the pin step).
+          ref: d7054aa7d53f91ff5912ab8d37b3df5503a71dff
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/TIE
           path: stack/TIE
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/Conservation_Kernel
           path: stack/Conservation_Kernel
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/ccc
           path: stack/ccc
           persist-credentials: false
       # UAI-1 (cns_interop and interop/act.py) lives in the UAI repository since it moved out of this one. The
       # evidence spine signs its roster decision with it, so it is checked out like the other repositories.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/UAI-2
           path: stack/UAI-2
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
       - name: Which commits this run tested
@@ -175,18 +192,72 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Install CNS
         run: python -m pip install "./hub[crypto]"
+      - name: Enforce the HERALD pin
+        # HERALD's constitution (section 7) asks every consumer to pin its
+        # version and code hash. This is that check: if the checked-out
+        # build is not the one recorded here, the run fails before any
+        # chain runs. To upgrade, re-run the chains on the new build, then
+        # update the ref above and the two values below in one commit.
+        env:
+          PYTHONPATH: ${{ github.workspace }}/stack/HERALD
+          HERALD_VERSION: "0.6.0"
+          HERALD_CODE_HASH: 3d231b0f2f63e16baa2324072c28ce6dd590403a8cd5b103cdfc0e2b158f0447
+        run: |
+          python - <<'PY'
+          import os
+          from herald.binding import Binding
+          Binding("cns-chains", os.environ["HERALD_VERSION"], os.environ["HERALD_CODE_HASH"]).verify()
+          print("HERALD pin ok")
+          PY
+      - name: Negative controls, the pin refuses what it must refuse
+        # Proves the check above can fail. Each case below must be refused
+        # with BindingError; if any is accepted, this step fails the run.
+        # The one case that must pass (the real pin) is the step above.
+        env:
+          PYTHONPATH: ${{ github.workspace }}/stack/HERALD
+          HERALD_VERSION: "0.6.0"
+          HERALD_CODE_HASH: 3d231b0f2f63e16baa2324072c28ce6dd590403a8cd5b103cdfc0e2b158f0447
+        run: |
+          python - <<'PY'
+          import os, sys
+          from herald.binding import Binding
+          from herald.errors import BindingError
+          version = os.environ["HERALD_VERSION"]
+          good_hash = os.environ["HERALD_CODE_HASH"]
+          cases = {
+              "right version, wrong hash": (version, "0" * 64),
+              "right version, missing hash": (version, None),
+              "old version 0.5.0 with its old hash": (
+                  "0.5.0", "b0e8dd49119ed05eb4a072ce41161879cb92629c79f0d0626839785e8d22da69"),
+              "old version 0.4.0 with its old hash": (
+                  "0.4.0", "4cce2e1fd02feae34df54ce22092cd8168f70c7ace06b07469da33231f78262a"),
+              "old version 0.3.1 with its old hash": (
+                  "0.3.1", "9501ca9fb17e26f9cd0f5061c3c16389390ac52c2ea7bf149f1f2e04b17acd23"),
+              "old version with the current hash": ("0.4.0", good_hash),
+          }
+          failed = []
+          for name, (v, h) in cases.items():
+              try:
+                  Binding("cns-chains", v, h).verify()
+              except BindingError:
+                  print("refused, as required:", name)
+              else:
+                  failed.append(name)
+          if failed:
+              sys.exit("pin accepted: " + "; ".join(failed))
+          print("all negative controls refused")
+          PY
       - name: Four repositories, one chain
         env:
           PYTHONPATH: ${{ github.workspace }}/stack/Governance_Gateway/src:${{ github.workspace }}/stack/DGK:${{ github.workspace }}/stack/DIT/src:${{ github.workspace }}/stack/URE
         run: python hub/chains/full_chain.py
       - name: The decision spine, end to end
         env:
-          PYTHONPATH: ${{ github.workspace }}/stack/interconnected_alpha:${{ github.workspace }}/stack/interconnected_zeta:${{ github.workspace }}/stack/interconnected_beta:${{ github.workspace }}/stack/interconnected_delta
+          PYTHONPATH: ${{ github.workspace }}/stack/interconnected_alpha:${{ github.workspace }}/stack/interconnected_zeta:${{ github.workspace }}/stack/interconnected_beta:${{ github.workspace }}/stack/interconnected_delta:${{ github.workspace }}/stack/SIGNET
         run: python hub/chains/spine_run.py
       - name: An Ecology answer, judged by DIT
-        if: steps.ecology.outcome == 'success'
         env:
-          PYTHONPATH: ${{ github.workspace }}/stack/Ecology:${{ github.workspace }}/stack/DIT/src
+          PYTHONPATH: ${{ github.workspace }}/stack/Ecology_reborn:${{ github.workspace }}/stack/DIT/src
         run: python hub/chains/ecology_answer.py
       - name: One document through the evidence spine
         env:
@@ -203,16 +274,16 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           path: hub
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/UAI-2
           path: stack/UAI-2
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
       - name: Node is present
@@ -234,11 +305,11 @@ jobs:
       matrix:
         python-version: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           path: hub
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install CNS
@@ -247,34 +318,42 @@ jobs:
         id: manifest
         working-directory: hub
         run: python -m cns_composition.spine_manifest --github-output "$GITHUB_OUTPUT"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/interconnected_alpha
           ref: ${{ steps.manifest.outputs.alpha }}
           path: stack/interconnected_alpha
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/interconnected_zeta
           ref: ${{ steps.manifest.outputs.zeta }}
           path: stack/interconnected_zeta
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/interconnected_beta
           ref: ${{ steps.manifest.outputs.beta }}
           path: stack/interconnected_beta
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ github.repository_owner }}/interconnected_delta
           ref: ${{ steps.manifest.outputs.delta }}
           path: stack/interconnected_delta
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: ${{ github.repository_owner }}/SIGNET
+          path: stack/SIGNET
+          # Pinned to an exact commit, the keyholder the `signet:` scenarios start as its own process. Moving it is
+          # an explicit act: update this ref in both jobs together, after re-running the chains on the new commit.
+          ref: 5ccad9c9d4c7240a546d07c5dce3cc30a9ea3d86
           persist-credentials: false
       - name: Every pin and every checkout is the manifest's
         working-directory: hub
         run: python -m cns_composition.spine_manifest --stack ../stack
       - name: The decision spine, end to end, on exactly those commits
         env:
-          PYTHONPATH: ${{ github.workspace }}/stack/interconnected_alpha:${{ github.workspace }}/stack/interconnected_zeta:${{ github.workspace }}/stack/interconnected_beta:${{ github.workspace }}/stack/interconnected_delta
+          PYTHONPATH: ${{ github.workspace }}/stack/interconnected_alpha:${{ github.workspace }}/stack/interconnected_zeta:${{ github.workspace }}/stack/interconnected_beta:${{ github.workspace }}/stack/interconnected_delta:${{ github.workspace }}/stack/SIGNET
         run: python hub/chains/spine_run.py

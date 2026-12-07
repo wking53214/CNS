@@ -24,7 +24,7 @@ never ends the run), if a refusal's text came back without a refusal having been
 state it guarded (the whole content of every entry, not only its hash). Thirteen scenarios, marked GAP, record what the strict check does NOT catch as facts that expect no problem: authorship (a forger who
 recomputes every digest and fingerprint and writes a consistent receipt), a receipt written by hand over real contents
 with no ledger behind it, a narrative forged by someone who also recomputes the keyless content fingerprint, a Decision
-citing a closed lock, a legacy lock result with no entity id, a KeySet swapped under a copied fingerprint when no
+citing a closed lock, a KeySet swapped under a copied fingerprint when no
 recomputation is supplied, a sink whose own store keeps a write the ledger does not have (delta's idempotency
 contract), and a rewritten ledger given a fresh checkpoint when no checkpoint is held outside it (`held_checkpoint`), and, with the
 signed receipts and the durable store, a holder of a trusted key signing a forged receipt, an older signed checkpoint (a signature
@@ -65,10 +65,12 @@ import unicodedata
 import threading
 import warnings
 from collections.abc import Mapping
+from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import receipt_keys
+import signet_live
 from spine_oracle import Expect, attempts, check_table, entries_digest, judge
 from spine_oracle import refused as _refused
 
@@ -84,8 +86,8 @@ from alpha.packs.pediatric_vitals import VitalsObservation, observe
 from alpha.packs.pediatric_vitals import PediatricVitalsPack
 from alpha.packs.service_health import ServiceHealthPack, ServiceObservation
 from beta import (
-    Decision, DecisionEngine, DecisionRule, DecisionRuleRegistry, KeySetMismatchError,
-    StaleLockResultError, decision_fingerprint)
+    Decision, DecisionEngine, DecisionRule, DecisionRuleRegistry, KeySetMismatchError, LockResultSignatureError,
+    MissingEvidenceError, StaleLockResultError, SuppliedLockResultsRefused, decision_fingerprint, lock_result_signature_ok)
 from beta.fingerprint import content_fingerprint
 from cns.gate import subject_digest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -95,14 +97,14 @@ from cns_composition.spine_trace import (
     CONTEXT_SCHEMA, SpineRecord, context_problems, problems, root, strict_problems, strict_root)
 from delta import DecisionLedger
 from delta.ledger import DuplicateRecordError, LedgerCheckpoint
-from zeta import Combination, Key, KeySet, LockEvaluator, LockRegistry, LockSpec
+from zeta import Combination, Key, KeySet, LockEvaluator, LockRegistry, LockSpec, LockStateStore
 
 T0 = datetime(2026, 10, 1, 8, 0, 0)
 SICK = VitalsObservation(heart_rate=148, oxygen_saturation=90.0, respiratory_rate=36, temperature=39.6, age_months=14)
 WELL = VitalsObservation(heart_rate=100, oxygen_saturation=99.0, respiratory_rate=24, temperature=37.0, age_months=14)
 
 
-def build():
+def build(**engine_options):
     locks = LockRegistry([
         LockSpec(lock_id="sepsis_lock", required_keys=("septic_shock", "respiratory_distress", "hypovolemic_shock"),
                  combination=Combination.OR, dwell_threshold=1, force=True, lock_seconds=3600),
@@ -120,7 +122,18 @@ def build():
                      closed_locks=("sepsis_lock", "abnormal_vitals_lock"), priority=0,
                      reasoning_template="{decision}: vitals normal", instructions="Discharge with follow-up."),
     ])
-    return locks, DecisionEngine(rules, locks)
+    return locks, DecisionEngine(rules, locks, **engine_options)
+
+
+# Beta refuses lock results it did not evaluate itself, before any lock state changes. Scenarios that hand beta another
+# patient's, a stale, a borrowed or a legacy lock result are answered by this refusal; beta's own tests cover the detailed
+# checks behind it (entity, staleness, KeySet lineage).
+SUPPLIED_REFUSED = "decide does not accept lock results it did not evaluate"
+
+
+def decide_fresh(entity: str, keys: KeySet, at: datetime) -> Decision:
+    """A Decision from a new engine with no lock state, made the normal way: beta evaluates the locks from `keys` itself."""
+    return build()[1].evaluate_and_decide(entity, keys, at).decision
 
 
 def facts(keys, results, decision, entry, entity="patient_1") -> SpineRecord:
@@ -139,8 +152,8 @@ def run(vitals=SICK):
     locks, engine = build()
     ledger = DecisionLedger()
     keys = observe(vitals)
-    results = LockEvaluator(locks).evaluate_all("patient_1", keys, T0)
-    decision = engine.decide("patient_1", keys, results, T0)
+    evaluated = engine.evaluate_and_decide("patient_1", keys, T0)
+    results, decision = evaluated.lock_results, evaluated.decision
     return engine, ledger, keys, results, decision, ledger.append(decision)
 
 
@@ -162,7 +175,7 @@ def cites_a_lock_zeta_never_evaluated() -> List[str]:
 def ledger_recorded_another_decision() -> List[str]:
     engine, ledger, keys, results, decision, _ = run()
     well = observe(WELL)
-    other = engine.decide("patient_1", well, LockEvaluator(build()[0]).evaluate_all("patient_1", well, T0), T0)
+    other = decide_fresh("patient_1", well, T0)
     return problems(facts(keys, results, decision, ledger.append(other)))
 
 
@@ -186,20 +199,29 @@ SICK_ELSEWHERE = VitalsObservation(heart_rate=149, oxygen_saturation=90.0, respi
 
 
 def stages(vitals=SICK, ctx=CTX, results_from=None, keys_for_decision=None, bind_keyset_of=None, origin=None,
-           ledger=None, at=T0) -> Dict[str, Any]:
+           ledger=None, at=T0, engine_options=None) -> Dict[str, Any]:
     """Run the four stages for real, binding each to the context and to the digest of the stage before it. `ledger` (default a
-    new one that requires a context) and `at` (the Decision's time) let a caller record several runs into one ledger."""
-    locks, engine = build()
+    new one that requires a context) and `at` (the Decision's time) let a caller record several runs into one ledger.
+    `engine_options` go to beta's DecisionEngine (a lock result signer and checker, for the `signet:` scenarios)."""
+    locks, engine = build(**(engine_options or {}))
     ledger = DecisionLedger(require_context=True) if ledger is None else ledger
     entity = ctx["entity_id"]
     keys = observe(vitals)
     alpha = alpha_cns.keyset_content(keys, context=ctx, origin=origin)
     # zeta and beta are told which KeySet digest to name; nothing in either can check it against what they evaluated.
     da = subject_digest(alpha if bind_keyset_of is None else alpha_cns.keyset_content(observe(bind_keyset_of), context=ctx))
-    results = LockEvaluator(locks).evaluate_all(entity, keys, at)
+    if results_from is None and keys_for_decision is None:
+        # The normal path: beta evaluates the locks itself and hands back the lock results it decided from.
+        evaluated = engine.evaluate_and_decide(entity, keys, at)
+        results, decision = evaluated.lock_results, evaluated.decision
+        decided_on = results
+    else:
+        # An attack that hands beta lock results it did not evaluate (or evaluated from another KeySet). Beta refuses
+        # these at the door with SuppliedLockResultsRefused, before any lock state or ledger changes.
+        results = LockEvaluator(locks).evaluate_all(entity, keys, at)
+        decided_on = results if results_from is None else results_from
+        decision = engine.decide(entity, keys if keys_for_decision is None else keys_for_decision, decided_on, at)
     zeta = {lid: zeta_cns.lock_result_content(r, context=ctx, keyset_digest=da) for lid, r in results.items()}
-    decided_on = results if results_from is None else results_from
-    decision = engine.decide(entity, keys if keys_for_decision is None else keys_for_decision, decided_on, at)
     beta = beta_cns.decision_content(
         decision, context=ctx, keyset_digest=da,
         lock_result_digests={lid: zeta_cns.lock_result_digest(r, context=ctx, keyset_digest=da) for lid, r in decided_on.items()})
@@ -288,7 +310,8 @@ def refused(thunk: Callable[[], Any], state: Callable[[], Any] | None = None, ca
     and after: a refusal that changed it is a second problem (see spine_oracle.refused). `catch` adds exception classes
     beyond the ValueErrors, TypeErrors and OverflowErrors the oracle already treats as refusals. `record` is the scenario's
     own record (`attempts()`), handed to a thread the scenario started; see spine_oracle.attempts."""
-    return _refused(thunk, catch=(StaleLockResultError, KeySetMismatchError) + tuple(catch), state=state, record=record)
+    return _refused(thunk, catch=(StaleLockResultError, KeySetMismatchError, SuppliedLockResultsRefused,
+                                  MissingEvidenceError) + tuple(catch), state=state, record=record)
 
 
 def ledger_state(ledger: DecisionLedger) -> Callable[[], Any]:
@@ -375,7 +398,7 @@ def beta_decided_from_another_lock_result() -> List[str]:
 
 def delta_recorded_another_decision() -> List[str]:
     p = stages(SICK)
-    other = p["engine"].decide("patient_1", observe(WELL), LockEvaluator(build()[0]).evaluate_all("patient_1", observe(WELL), T0), T0)
+    other = decide_fresh("patient_1", observe(WELL), T0)
     p["delta"] = delta_cns.entry_content(DecisionLedger().append(other, context=CTX), context=CTX,
                                          decision_digest=subject_digest(p["beta"]))
     return check(p)
@@ -432,11 +455,9 @@ def three_decisions_in_a_ledger() -> DecisionLedger:
     """Three real Decisions, each a minute later (an identical Decision is a replay, which delta refuses)."""
     ledger = DecisionLedger()
     for i, vitals in enumerate((SICK, WELL, SICK)):
-        engine = build()[1]
         keys = observe(vitals)
         at = T0 + timedelta(minutes=i)
-        results = LockEvaluator(build()[0]).evaluate_all("patient_1", keys, at)
-        ledger.append(engine.decide("patient_1", keys, results, at), context={**CTX, "run_id": f"run_{i}", "event_id": f"event_{i}"})
+        ledger.append(decide_fresh("patient_1", keys, at), context={**CTX, "run_id": f"run_{i}", "event_id": f"event_{i}"})
     return ledger
 
 
@@ -474,8 +495,8 @@ def a_checkpoint_taken_from_another_ledger() -> List[str]:
     """An honest ledger and an honest checkpoint of a different ledger (other Decisions, a length the first one reaches)."""
     ledger = three_decisions_in_a_ledger()
     other = DecisionLedger()
-    engine, keys = build()[1], observe(WELL)
-    other.append(engine.decide("patient_9", keys, LockEvaluator(build()[0]).evaluate_all("patient_9", keys, T0), T0),
+    keys = observe(WELL)
+    other.append(decide_fresh("patient_9", keys, T0),
                  context={**CTX, "entity_id": "patient_9"})
     foreign = other.checkpoint()
     return refused(lambda: ask_delta(ledger, foreign, context=MIDDLE_CTX, decision_digest=subject_digest({})), ledger_state(ledger))
@@ -695,22 +716,19 @@ def an_unbound_append_to_a_ledger_that_requires_a_context() -> List[str]:
 
 def a_second_decision_for_an_event_already_recorded() -> List[str]:
     p = stages(SICK)
-    other = p["engine"].decide("patient_1", observe(WELL), LockEvaluator(build()[0]).evaluate_all("patient_1", observe(WELL), T0), T0)
+    other = decide_fresh("patient_1", observe(WELL), T0)
     return refused(lambda: p["ledger"].append(other, context={**CTX, "run_id": "run_9"}), ledger_state(p["ledger"]))
 
 
 def one_run_spanning_two_events() -> List[str]:
     p = stages(SICK)
-    other = p["engine"].decide("patient_1", observe(WELL), LockEvaluator(build()[0]).evaluate_all("patient_1", observe(WELL), T0), T0)
+    other = decide_fresh("patient_1", observe(WELL), T0)
     return refused(lambda: p["ledger"].append(other, context={**CTX, "event_id": "event_9"}), ledger_state(p["ledger"]))
 
 
 def an_older_decision_after_a_newer_one_for_the_same_entity() -> List[str]:
     p = stages(SICK)
-    locks, engine = build()
-    keys = observe(WELL)
-    older = engine.decide("patient_1", keys, LockEvaluator(locks).evaluate_all("patient_1", keys, T0 - timedelta(days=1)),
-                          T0 - timedelta(days=1))
+    older = decide_fresh("patient_1", observe(WELL), T0 - timedelta(days=1))
     return refused(lambda: p["ledger"].append(older, context={**CTX, "run_id": "run_9", "event_id": "event_9"}),
                    ledger_state(p["ledger"]))
 
@@ -1149,7 +1167,7 @@ class NeverEarlier(datetime):
 
 def a_datetime_subclass_that_backdates_an_entry() -> List[str]:
     p = stages(SICK)
-    other = p["engine"].decide("patient_1", observe(WELL), LockEvaluator(build()[0]).evaluate_all("patient_1", observe(WELL), T0), T0)
+    other = decide_fresh("patient_1", observe(WELL), T0)
     return refused(lambda: p["ledger"].append(other, timestamp=NeverEarlier(1970, 1, 1), context={**CTX, "run_id": "run_9", "event_id": "event_9"}),
                    ledger_state(p["ledger"]))
 
@@ -1217,7 +1235,7 @@ def a_receipt_asked_for_an_entry_beyond_the_checkpoint() -> List[str]:
     issues no receipt for it."""
     p = stages(SICK)
     held = p["checkpoint"]
-    other = p["engine"].decide("patient_1", observe(WELL), LockEvaluator(build()[0]).evaluate_all("patient_1", observe(WELL), T0), T0)
+    other = decide_fresh("patient_1", observe(WELL), T0)
     second = {**CTX, "run_id": "run_2", "event_id": "event_2"}
     p["ledger"].append(other, context=second)
     return refused(lambda: ask_delta(p["ledger"], held, context=second, decision_digest="a" * 64), ledger_state(p["ledger"]))
@@ -1347,7 +1365,7 @@ def a_backdated_entry_timestamp() -> List[str]:
     """Row 14b. A contradictory Decision at the same instant is not stale (equal times are allowed), but recording it with
     an entry time of 1970 is a backdated entry."""
     p = stages(SICK)
-    other = p["engine"].decide("patient_1", observe(WELL), LockEvaluator(build()[0]).evaluate_all("patient_1", observe(WELL), T0), T0)
+    other = decide_fresh("patient_1", observe(WELL), T0)
     return refused(lambda: p["ledger"].append(other, timestamp=datetime(1970, 1, 1), context={**CTX, "run_id": "run_9", "event_id": "event_9"}),
                    ledger_state(p["ledger"]))
 
@@ -1387,9 +1405,9 @@ def lock_results_from_another_entity_are_refused_by_beta() -> List[str]:
 
 
 def GAP_a_legacy_lock_result_with_no_entity_id_is_accepted() -> List[str]:
-    """KNOWN GAP, stated as a fact, kept for compatibility. A LockResult with an empty entity_id (what zeta produced before
-    it recorded one, or any object a caller builds) is accepted for any entity: the field is caller-settable and empty
-    means legacy. The same cross-entity borrowing as the scenario before this one, with the entity stripped, is decided."""
+    """Formerly a KNOWN GAP: a LockResult with an empty entity_id (what zeta produced before it recorded one, or any object
+    a caller builds) was accepted for any entity. Beta now evaluates the locks itself and refuses lock results handed in,
+    so the same cross-entity borrowing, with the entity stripped, is refused at the door."""
     locks, engine = build()
     ev = LockEvaluator(locks)
     ev.evaluate_all("patient_2", observe(SICK), T0)
@@ -1397,6 +1415,153 @@ def GAP_a_legacy_lock_result_with_no_entity_id_is_accepted() -> List[str]:
     at = T0 + timedelta(minutes=5)
     legacy = {lid: dataclasses.replace(r, entity_id="") for lid, r in ev.evaluate_all("patient_2", well, at).items()}
     return refused(lambda: engine.decide("patient_1", well, legacy, at))
+
+
+# --- signed lock results: zeta signs, beta checks (the same signing slot, the deployer's keys) ---------------------------
+
+def a_signed_run_with_a_checker_plugged_in_decides() -> List[str]:
+    """A run where the deployer plugs in a signer and a checker. Every lock result carries a signature that verifies under the
+    deployer's key, and the Decision is the one an unsigned run makes (signing adds no field to the Decision)."""
+    verifier = deployer_verifier()
+    _, engine = build(lock_result_signer=receipt_keys.make_signer(DEPLOYER_KEY, "k1"), lock_result_verifier=verifier)
+    evaluated = engine.evaluate_and_decide("patient_1", observe(SICK), T0)
+    out: List[str] = []
+    for lid, result in evaluated.lock_results.items():
+        if not lock_result_signature_ok(result, verifier):
+            out.append(f"lock result {lid} does not verify under the deployer's key")
+    plain = build()[1].evaluate_and_decide("patient_1", observe(SICK), T0).decision
+    if evaluated.decision != plain:
+        out.append("the signed run's Decision differs from the unsigned run's")
+    return out
+
+
+def a_lock_result_signed_by_a_stranger_is_refused_by_beta() -> List[str]:
+    """The signer holds a key the checker does not trust. Beta refuses, no Decision is made, and the entity's lock states
+    are put back (a retry with the right key counts the observation once)."""
+    stranger = receipt_keys.make_signer(STRANGER_KEY, "k1")
+    _, engine = build(lock_result_signer=stranger, lock_result_verifier=deployer_verifier())
+    return refused(lambda: engine.evaluate_and_decide("patient_1", observe(SICK), T0),
+                   state=lambda: engine.state_store.snapshot("patient_1"), catch=(LockResultSignatureError,))
+
+
+def a_checker_with_no_signer_is_refused_before_any_lock_state_changes() -> List[str]:
+    """A checker is plugged in and no signer is, so every lock result would be unsigned. Beta refuses before it evaluates
+    anything."""
+    _, engine = build(lock_result_verifier=deployer_verifier())
+    return refused(lambda: engine.evaluate_and_decide("patient_1", observe(SICK), T0),
+                   state=lambda: engine.state_store.snapshot("patient_1"), catch=(LockResultSignatureError,))
+
+
+# --- signet: the same slots, filled by a keyholder running as its own process (chains/signet_live.py) ---------------------
+
+def the_spine_signs_through_signet_and_checks_through_its_registry() -> List[str]:
+    """The whole spine, strict, with every signature made by a signet in another process: zeta's lock results (checked by
+    beta through the registry as it decides) and delta's receipt (checked by CNS's strict check through the registry). The
+    Decision is the one an unsigned run makes, and signet's log holds one signed line per signature, in order, and verifies."""
+    out: List[str] = []
+    with signet_live.LiveSignet() as live:
+        registry = live.registry()
+        zeta_check = live.verifier(signet_live.ZETA, registry)
+        p = stages(SICK, engine_options=dict(lock_result_signer=live.signer(signet_live.ZETA),
+                                             lock_result_verifier=zeta_check))
+        for lid, result in p["results"].items():
+            if not lock_result_signature_ok(result, zeta_check):
+                out.append(f"lock result {lid} does not verify through signet's registry")
+        if p["decision"] != stages(SICK)["decision"]:
+            out.append("the Decision signed through signet differs from the unsigned run's")
+        receipt, why = chain_receipt(p)
+        if receipt is None:
+            return out + [f"delta issued no receipt: {why}"]
+        signature = delta_signing.sign_receipt(receipt, live.signer(signet_live.DELTA))
+        out += signed_check(p, receipt, signature, live.verifier(signet_live.DELTA, registry))
+        signed = [line["purpose"] for line in live.log_lines() if line["outcome"] == "signed"]
+        expected = [signet_live.ZETA] * len(p["results"]) + [signet_live.DELTA]
+        if signed != expected:
+            out.append(f"signet's log holds {signed}, not one line per signature made: {expected}")
+        if not live.log_verifies():
+            out.append("signet's log does not verify")
+    return out
+
+
+def a_lock_result_from_another_signet_is_refused_by_beta() -> List[str]:
+    """Another signet, with its own keys, signs zeta's lock results. Beta checks them through the first signet's registry,
+    refuses, makes no Decision, and puts the entity's lock states back."""
+    with signet_live.LiveSignet() as live, signet_live.LiveSignet() as stranger:
+        _, engine = build(lock_result_signer=stranger.signer(signet_live.ZETA),
+                          lock_result_verifier=live.verifier(signet_live.ZETA, live.registry()))
+        return refused(lambda: engine.evaluate_and_decide("patient_1", observe(SICK), T0),
+                       state=lambda: engine.state_store.snapshot("patient_1"), catch=(LockResultSignatureError,))
+
+
+def with_signet_down_beta_makes_no_decision() -> List[str]:
+    """signet stops before the run. The signer raises instead of returning a signature; beta makes no Decision and the lock
+    states are put back (fail closed: no signet, no signed lock result, no Decision)."""
+    from signet.client import SignetUnavailable
+    with signet_live.LiveSignet() as live:
+        check = live.verifier(signet_live.ZETA, live.registry())
+        sign = live.signer(signet_live.ZETA)
+        live.stop()
+        _, engine = build(lock_result_signer=sign, lock_result_verifier=check)
+        return refused(lambda: engine.evaluate_and_decide("patient_1", observe(SICK), T0),
+                       state=lambda: engine.state_store.snapshot("patient_1"), catch=(SignetUnavailable,))
+
+
+def a_key_revoked_in_the_next_registry_is_refused_by_beta() -> List[str]:
+    """The registry's next version revokes zeta's key. signet still signs with it (it has not been restarted), and a checker
+    that holds the new version refuses those signatures: beta makes no Decision and puts the lock states back."""
+    with signet_live.LiveSignet() as live:
+        live.registry("registry-1.json")
+        second = live.registry("registry-2.json", "--previous", str(live.root / "registry-1.json"),
+                               "--root-key", live.public["root"], "--revoke", live.ids["zeta"])
+        _, engine = build(lock_result_signer=live.signer(signet_live.ZETA),
+                          lock_result_verifier=live.verifier(signet_live.ZETA, second, min_version=2))
+        return refused(lambda: engine.evaluate_and_decide("patient_1", observe(SICK), T0),
+                       state=lambda: engine.state_store.snapshot("patient_1"), catch=(LockResultSignatureError,))
+
+
+def an_older_registry_after_a_newer_one_is_refused() -> List[str]:
+    """A checker that accepted version 2 (zeta's key revoked) is then handed version 1, where the key is still current.
+    Its memory (signet.trust) refuses the rollback, so no checker is built from the older registry and the revoked key
+    stays revoked for it."""
+    with signet_live.LiveSignet() as live:
+        first = live.registry("registry-1.json")
+        second = live.registry("registry-2.json", "--previous", str(live.root / "registry-1.json"),
+                               "--root-key", live.public["root"], "--revoke", live.ids["zeta"])
+        live.verifier(signet_live.ZETA, second)
+        return refused(lambda: live.verifier(signet_live.ZETA, first))
+
+
+def zetas_key_at_signet_cannot_sign_a_delta_receipt() -> List[str]:
+    """A caller asks signet to sign delta's receipt under zeta's purpose. signet refuses (the bytes do not start with zeta's
+    label), so one key never signs for another purpose, whatever the caller asks."""
+    from signet.client import SignetRefused
+    p = stages(SICK)
+    receipt, why = chain_receipt(p)
+    if receipt is None:
+        return [f"delta issued no receipt: {why}"]
+    with signet_live.LiveSignet() as live:
+        return refused(lambda: delta_signing.sign_receipt(receipt, live.signer(signet_live.ZETA)), catch=(SignetRefused,))
+
+
+def the_spine_runner_holds_no_signet_key() -> List[str]:
+    """After signet's scenarios ran, this process has loaded none of signet's key store, server, log or config: the runner
+    asked for signatures and checked them, and never held a key to make one."""
+    with signet_live.LiveSignet() as live:
+        live.signer(signet_live.ZETA)(signet_live.ZETA_LABEL.encode() + b"probe")
+    return [f"the runner loaded {name}, which holds or uses signet's keys" for name in signet_live.loaded_key_side_modules()]
+
+
+def signets_pins_are_the_manifests() -> List[str]:
+    """signet's interop tests run against zeta, beta and delta at the commits its own dev extra pins. Those must be the
+    commits this spine manifest names, or signet proves itself against a different spine than the one run here."""
+    text = signet_live.signet_pyproject().read_text(encoding="utf-8")
+    manifest = spine_manifest.load(Path(__file__).resolve().parents[1] / "contracts" / "spine-manifest.json")["repos"]
+    out: List[str] = []
+    for repo in ("interconnected_zeta", "interconnected_beta", "interconnected_delta"):
+        pinned = re.findall(rf"github\.com/{spine_manifest.OWNER}/{repo}(?:\.git)?@([0-9a-f]{{40}})", text)
+        if pinned != [manifest[repo]]:
+            out.append(f"signet pins {repo} at {pinned}; the spine manifest names {manifest[repo]}")
+    return out
 
 
 def str_subclass_ids_in_a_context_are_refused() -> List[str]:
@@ -2852,9 +3017,9 @@ def domain_stages(raw=SERVICE_BAD, pack: str = "service_health", registry: Optio
     claimed = registry.identity(pack) if identity is None else identity  # the identity read and validated at registration
     alpha = alpha_cns.keyset_content(keys, context=ctx, origin=domain_origin(claimed))
     da = subject_digest(alpha)
-    results = LockEvaluator(locks).evaluate_all(entity, keys, T0)
+    evaluated = engine.evaluate_and_decide(entity, keys, T0)
+    results, decision = evaluated.lock_results, evaluated.decision
     zeta = {lid: zeta_cns.lock_result_content(r, context=ctx, keyset_digest=da) for lid, r in results.items()}
-    decision = engine.decide(entity, keys, results, T0)
     beta = beta_cns.decision_content(
         decision, context=ctx, keyset_digest=da,
         lock_result_digests={lid: zeta_cns.lock_result_digest(r, context=ctx, keyset_digest=da) for lid, r in results.items()})
@@ -2994,17 +3159,18 @@ def a_declared_threshold_is_the_one_the_pack_uses() -> List[str]:
         NAME = "looser_service"
 
         def parameters(self):
-            return tuple(dataclasses.replace(p, value=2000.0) if p.name == "interactive_latency_high" else p
+            return tuple(dataclasses.replace(p, value=800.0) if p.name == "interactive_latency_high" else p
                          for p in super().parameters())
 
     registry = PackRegistry()
     registry.register(Looser())
-    keys = registry.observe("looser_service", SERVICE_BAD)  # 1500 ms is under the declared 2000
+    reading = ServiceObservation(latency_p95_ms=500.0, error_rate=0.0, queue_depth=0, tier="interactive")
+    keys = registry.observe("looser_service", reading)  # 500 ms is over the stock 300 but under the declared 800
     out = []
     if "latency_high" in keys.names_present():
-        out.append("latency_high fired at 1500 ms although the declared threshold is 2000: the detector used another value")
-    if "latency_critical" not in keys.names_present():
-        out.append("latency_critical (declared 1000) did not fire at 1500 ms")
+        out.append("latency_high fired at 500 ms although the declared threshold is 800: the detector used another value")
+    if "latency_critical" in keys.names_present():
+        out.append("latency_critical (declared 1000) fired at 500 ms")
     return out
 
 
@@ -3029,6 +3195,162 @@ def GAP_a_pack_identity_is_the_producers_claim() -> List[str]:
     the fact holds; one is reported if CNS ever starts checking the claim."""
     p = domain_stages(SERVICE_BAD, identity="pack:pediatric_vitals/0.2.0")
     return check(p)
+
+
+# --- the handoffs under interruption, failure, concurrency and a stale sibling (the cells of the attack matrix that had no row) ---
+
+def an_interrupted_lock_pass_changes_nothing_and_the_retry_counts_once() -> List[str]:
+    """Zeta restores the entity's lock states if a pass raises. One real observation, interrupted between two locks and retried, must not open a
+    lock whose dwell is 2 (before that restore, the first lock had already counted it and the retry counted it again)."""
+    specs = [LockSpec(lock_id=f"l{i}", required_keys=("a",), dwell_threshold=2) for i in (1, 2)]
+    store = LockStateStore()
+    evaluator = LockEvaluator(LockRegistry(specs), store)
+    present = KeySet([Key("a", present=True)])
+    real = evaluator._evaluate
+    armed = [True]
+
+    def flaky(entity, keys, lock_id, timestamp):
+        if lock_id == "l2" and armed[0]:
+            armed[0] = False
+            raise RuntimeError("interrupted between two locks")
+        return real(entity, keys, lock_id, timestamp)
+
+    evaluator._evaluate = flaky  # type: ignore[method-assign]
+    out: List[str] = []
+    try:
+        evaluator.evaluate_all("e", present, T0)
+        out.append("the interrupted pass did not raise")
+    except RuntimeError:
+        pass
+    if store.snapshot("e"):
+        out.append("an interrupted pass left lock state behind")
+    retried = evaluator.evaluate_all("e", present, T0)
+    if any(r.open for r in retried.values()):
+        out.append("one real observation, retried after an interruption, opened a lock whose dwell threshold is 2")
+    return out
+
+
+def a_pack_that_raises_leaves_nothing_decided() -> List[str]:
+    """A pack that fails mid-observation must not become a decision: no lock state, no Decision, no ledger entry. (A registry that swallowed the
+    failure and returned an empty KeySet would let the pipeline record a healthy decision for a service nobody measured.)"""
+    class Failing(ServiceHealthPack):
+        NAME = "failing_service"
+
+        def observe(self, raw):
+            raise RuntimeError("the pack failed mid-observation")
+
+    registry = PackRegistry()
+    registry.register(Failing())
+    locks, engine = domain_build()
+    store = engine.state_store
+    ledger = DecisionLedger(require_context=True)
+    entity = DOMAIN_CTX["entity_id"]
+
+    def pipeline():
+        keys = registry.observe("failing_service", SERVICE_BAD)
+        ledger.append(engine.evaluate_and_decide(entity, keys, T0).decision, context=DOMAIN_CTX)
+
+    return refused(pipeline, state=lambda: (ledger_state(ledger)(), store.snapshot(entity)), catch=(RuntimeError,))
+
+
+def a_stale_sibling_checkout_is_named_by_the_evidence_record() -> List[str]:
+    """The manifest check sees a sibling checked out at another commit; the evidence record carries that as a problem and is not a pass. (This
+    holds at the check, not at run time: nothing in the runner itself reads the installed commits.)"""
+    from cns_composition import evidence_bundle
+
+    def git(path, *args):
+        done = subprocess.run(["git", "-C", str(path), "-c", "user.email=t@example.invalid", "-c", "user.name=t", *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def repo(path, runtime):
+        deps = ",\n".join(f'    "{n} @ git+https://github.com/wking53214/interconnected_{n}@{ref}"' for n, ref in runtime)
+        path.mkdir(parents=True)
+        git(path, "init", "-q")
+        (path / "pyproject.toml").write_text(
+            f'[project]\nname = "x"\ndependencies = [\n{deps}\n]\n\n[project.optional-dependencies]\ndev = ["pytest>=7.0"]\n'
+            f'cns = ["cns @ git+https://github.com/wking53214/CNS.git@v2.3.0"]\n', encoding="utf-8")
+        git(path, "add", "pyproject.toml")
+        git(path, "commit", "-q", "-m", "x")
+        return git(path, "rev-parse", "HEAD")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = Path(tmp) / "stack"
+        zeta = repo(stack / "interconnected_zeta", [])
+        alpha = repo(stack / "interconnected_alpha", [("zeta", zeta)])
+        beta = repo(stack / "interconnected_beta", [("zeta", zeta)])
+        delta = repo(stack / "interconnected_delta", [("zeta", zeta), ("beta", beta)])
+        cns = Path(tmp) / "cns"
+        repo(cns, [])
+        commit = "41592fb7b6735abe140f745353c09ba3eed8e7a2"
+        manifest = {"schema": spine_manifest.SCHEMA, "cns": {"tag": "v2.3.0", "commit": commit},
+                    "repos": {"interconnected_alpha": alpha, "interconnected_zeta": zeta, "interconnected_beta": beta, "interconnected_delta": delta}}
+        releases = {"releases": [{"ref": "v2.3.0", "commit": commit, "version": "2.3.0"}]}
+        out: List[str] = []
+        honest = evidence_bundle.collect(stack, cns, manifest, releases)
+        if honest["problems"] or not evidence_bundle.passed(honest):
+            out.append(f"an honest stack was not a pass: {honest['problems']}")
+        (stack / "interconnected_zeta" / "newer.txt").write_text("a newer zeta\n", encoding="utf-8")
+        git(stack / "interconnected_zeta", "add", "newer.txt")
+        git(stack / "interconnected_zeta", "commit", "-q", "-m", "a newer zeta")
+        stale = evidence_bundle.collect(stack, cns, manifest, releases)
+        if not any("interconnected_zeta is checked out at" in p for p in stale["problems"]):
+            out.append("a zeta checked out at another commit was not named")
+        if evidence_bundle.passed(stale):
+            out.append("a record with a stale sibling was called a pass")
+        return out
+
+
+def concurrent_pipelines_into_one_ledger_equal_a_single_thread_run() -> List[str]:
+    """Six threads run the whole pipeline (observe, lock pass, decide, record) for 15 distinct entities each into ONE ledger, with the interpreter
+    forced to switch threads constantly. The ledger holds every Decision exactly once, its chain verifies, and the set of Decisions equals a
+    single-thread run of the same inputs (their order differs, their content does not)."""
+    locks, engine = build()
+    work = [(f"p{t}-{n}", SICK if n % 2 else WELL) for t in range(6) for n in range(15)]
+
+    def one(ledger, entity, vitals):
+        keys = observe(vitals)
+        ctx = {"schema": CONTEXT_SCHEMA, "entity_id": entity, "event_id": f"event-{entity}", "run_id": f"run-{entity}"}
+        ledger.append(engine.evaluate_and_decide(entity, keys, T0).decision, context=ctx)
+
+    def decisions(ledger):
+        return sorted((e.decision.entity_id, e.decision.decision, e.decision.decision_fingerprint) for e in ledger.entries)
+
+    sequential = DecisionLedger(require_context=True)
+    for entity, vitals in work:
+        one(sequential, entity, vitals)
+    shared = DecisionLedger(require_context=True)
+    errors: List[str] = []
+
+    def thread(index):
+        try:
+            for entity, vitals in work[index * 15:(index + 1) * 15]:
+                one(shared, entity, vitals)
+        except BaseException as exc:  # noqa: BLE001 - a thread's failure is a finding of this scenario
+            errors.append(f"{type(exc).__name__}: {exc}")
+
+    old = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        threads = [threading.Thread(target=thread, args=(i,), daemon=True) for i in range(6)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=120)
+    finally:
+        sys.setswitchinterval(old)
+    out = list(errors[:3])
+    if any(t.is_alive() for t in threads):
+        out.append("a pipeline thread did not finish")
+    if len(shared.entries) != len(work):
+        out.append(f"the shared ledger holds {len(shared.entries)} entries, not {len(work)}")
+    try:
+        delta_pkg.verify_export(shared.export(), require_context=True)
+    except ValueError as exc:
+        out.append(f"the shared ledger's export does not verify: {exc}")
+    if decisions(shared) != decisions(sequential):
+        out.append("the Decisions of the concurrent run are not the Decisions of a single-thread run")
+    return out
 
 
 CLEAN = Expect("clean")
@@ -3094,7 +3416,7 @@ SCENARIOS: List[Tuple[str, Callable[[], List[str]], Expect]] = [
      Expect("problems", required=("delta recorded a Decision other than the one beta produced",
                                   "the Decision delta recorded differs from beta's in: instructions"))),
     ("strict: beta is given another lock state's results", beta_decided_from_another_lock_result,
-     Expect("refused", required=("evaluated from a different KeySet than the one given",), raises=("KeySetMismatchError",))),
+     Expect("refused", required=(SUPPLIED_REFUSED,), raises=("SuppliedLockResultsRefused",))),
     # extra: the foreign entry is not a member of the ledger the run holds
     ("strict: delta recorded another Decision, quoting beta's digest", delta_recorded_another_decision,
      Expect("problems", required=("the Decision delta recorded differs from beta's in:",),
@@ -3106,8 +3428,7 @@ SCENARIOS: List[Tuple[str, Callable[[], List[str]], Expect]] = [
      contradictory_basis_that_skips_construction_is_refused_by_delta,
      Expect("refused", required=("confidence_basis is 'absence' but triggered_by_keys implies 'keys'",), raises=("ValueError",))),
     ("strict: beta refuses to decide from a stale replay", stale_replay_is_refused_by_beta,
-     Expect("refused", required=("zeta refused the observation behind lock result(s) as stale",),
-            raises=("StaleLockResultError",))),
+     Expect("refused", required=(SUPPLIED_REFUSED,), raises=("SuppliedLockResultsRefused",))),
     ("strict: the same Decision recorded twice in one run", the_same_decision_is_recorded_twice_in_one_run,
      Expect("refused", required=("already recorded a Decision",), raises=("DuplicateRecordError",))),
     # extra: a missing context also leaves out the decision_digest that the context carries
@@ -3238,7 +3559,32 @@ SCENARIOS: List[Tuple[str, Callable[[], List[str]], Expect]] = [
     ("strict: an injected failure during append leaves the ledger as it was", an_injected_failure_during_append_leaves_the_ledger_as_it_was,
      Expect("refused", required=("the store refused the write",), raises=("RuntimeError",))),
     ("strict: beta refuses lock results recorded for another entity", lock_results_from_another_entity_are_refused_by_beta,
-     Expect("refused", required=("lock result(s) record another entity",), raises=("EntityMismatchError",))),
+     Expect("refused", required=(SUPPLIED_REFUSED,), raises=("SuppliedLockResultsRefused",))),
+    ("signed lock results: a run with a checker plugged in decides", a_signed_run_with_a_checker_plugged_in_decides, CLEAN),
+    ("signed lock results: a lock result signed by a stranger is refused by beta", a_lock_result_signed_by_a_stranger_is_refused_by_beta,
+     Expect("refused", required=("a lock result signature checker is plugged in and lock result(s) failed it",),
+            raises=("LockResultSignatureError",))),
+    ("signed lock results: a checker with no signer is refused before any lock state changes",
+     a_checker_with_no_signer_is_refused_before_any_lock_state_changes,
+     Expect("refused", required=("a lock result signature checker is plugged in but no signer is",),
+            raises=("LockResultSignatureError",))),
+    ("signet: the spine signs through signet in its own process and checks through its registry",
+     the_spine_signs_through_signet_and_checks_through_its_registry, CLEAN),
+    ("signet: a lock result signed by another signet is refused by beta", a_lock_result_from_another_signet_is_refused_by_beta,
+     Expect("refused", required=("a lock result signature checker is plugged in and lock result(s) failed it",),
+            raises=("LockResultSignatureError",))),
+    ("signet: with signet down, beta makes no Decision and puts the lock states back", with_signet_down_beta_makes_no_decision,
+     Expect("refused", required=("did not answer",), raises=("SignetUnavailable",))),
+    ("signet: a key revoked in the next registry is refused by beta", a_key_revoked_in_the_next_registry_is_refused_by_beta,
+     Expect("refused", required=("a lock result signature checker is plugged in and lock result(s) failed it",),
+            raises=("LockResultSignatureError",))),
+    ("signet: an older registry after a newer one is refused by the checker's memory",
+     an_older_registry_after_a_newer_one_is_refused,
+     Expect("refused", required=("older than version 2",), raises=("RegistryError",))),
+    ("signet: zeta's key at signet cannot sign a delta receipt", zetas_key_at_signet_cannot_sign_a_delta_receipt,
+     Expect("refused", required=("signet refused (wrong-label)",), raises=("SignetRefused",))),
+    ("signet: the spine runner holds no signet key", the_spine_runner_holds_no_signet_key, CLEAN),
+    ("signet: signet's pins are the spine manifest's", signets_pins_are_the_manifests, CLEAN),
     ("strict: str-subclass ids in a context are refused", str_subclass_ids_in_a_context_are_refused,
      Expect("refused", required=("context field event_id must be a str",), raises=("TypeError",))),
     ("strict: a context that changes between reads is recorded as its first read",
@@ -3304,8 +3650,8 @@ SCENARIOS: List[Tuple[str, Callable[[], List[str]], Expect]] = [
     ("strict: GAP, a narrative forged by someone who recomputes the content fingerprint",
      GAP_a_decisions_narrative_forged_by_someone_who_recomputes_the_content_fingerprint, GAP),
     ("strict: GAP, a Decision cites a lock that is closed", GAP_a_decision_cites_a_lock_that_is_closed, GAP),
-    ("strict: GAP, a legacy lock result with no entity id is accepted for any entity",
-     GAP_a_legacy_lock_result_with_no_entity_id_is_accepted, GAP),
+    ("strict: a legacy lock result with no entity id is refused at beta's door",
+     GAP_a_legacy_lock_result_with_no_entity_id_is_accepted, Expect("refused", required=(SUPPLIED_REFUSED,), raises=("SuppliedLockResultsRefused",))),
     ("strict: GAP, a KeySet substituted under a copied fingerprint, no recomputation supplied",
      GAP_a_keyset_substituted_under_a_copied_fingerprint_without_a_recomputation, GAP),
     ("strict: GAP, a fully hand-built consistent receipt is accepted", GAP_a_fully_hand_built_consistent_receipt_is_accepted, GAP),
@@ -3463,6 +3809,15 @@ SCENARIOS: List[Tuple[str, Callable[[], List[str]], Expect]] = [
      Expect("refused", required=("needs exactly a ServiceObservation",), raises=("TypeError",))),
     ("domain: GAP, a pack identity is the producer's claim and nothing authenticates it",
      GAP_a_pack_identity_is_the_producers_claim, GAP),
+    # --- the handoffs under interruption, failure, concurrency and a stale sibling ---
+    ("handoff: an interrupted lock pass changes nothing, and the retry of one observation counts once",
+     an_interrupted_lock_pass_changes_nothing_and_the_retry_counts_once, CLEAN),
+    ("handoff: a pack that raises mid-observation leaves no lock state, no Decision and no ledger entry",
+     a_pack_that_raises_leaves_nothing_decided, Expect("refused", required=("the pack failed mid-observation",), raises=("RuntimeError",))),
+    ("handoff: a stale sibling checkout is named by the evidence record, which is then not a pass (at the check, not at run time)",
+     a_stale_sibling_checkout_is_named_by_the_evidence_record, CLEAN),
+    ("handoff: six threads running the whole pipeline into one ledger equal a single-thread run",
+     concurrent_pipelines_into_one_ledger_equal_a_single_thread_run, CLEAN),
     # --- the oracle held to account with real objects ---
     ("oracle: a component that exits fails its own scenario only", the_oracle_flags_a_component_that_exits, CLEAN),
     ("oracle: a refusal that edited an entry's content is a state change", the_oracle_flags_a_refusal_that_edited_an_entrys_content, CLEAN),
