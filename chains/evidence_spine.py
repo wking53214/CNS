@@ -823,10 +823,7 @@ def export_relabelled() -> Dict[str, object]:
     """HERALD read doc-1; TIE is told the same text is doc-7. TIE refuses: the export names the document it is about."""
     read = herald(INVOICE, "doc-1")
     evidence, refusal = tie(read.export, "doc-7", INVOICE)
-    kernel, root = kernel_root(evidence, "doc-7", INVOICE)
-    entry = door(root, "doc-7")
-    return facts(decide(read, kernel, root, entry, intake=tie_intake(read.export, "doc-7", INVOICE)), evidence, refusal,
-                 trace(read, "doc-7", INVOICE, evidence, root, entry))
+    return stopped(refusal) if refusal else {"tie_refused": False, "tie_evidence": len(evidence)}
 
 
 def mixed_run() -> Dict[str, object]:
