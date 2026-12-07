@@ -146,7 +146,7 @@ from ccc.models import EpistemicStatus as CccStatus
 from ccc.models import ProvenanceStatus, RoadSignCategory
 from ccc.permission import WriteRequest
 from ccc.system import CCCSystem
-from cns.gate import GateOutcome
+from cns.gate import GateOutcome, GateResult
 from cns_composition.figure_check import disagreements
 from cns_composition.evidence_trace import EvidenceTrace, problems
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -181,6 +181,7 @@ from herald.handoff import export_public_pem
 from herald.source import STANDING_ATTESTATION, STANDING_RECORD, SourceDocument
 from tie.evidence.herald_intake import HeraldIntakeRefused, evidence_from_herald_export, signoffs_from_herald_export
 from tie.evidence.herald_intake import export_key_id as tie_export_key_id
+from tie.cns_connector import INTAKE_SUBJECT, HeraldIntake, TieIntakeGate, intake_digest
 from tie.models import SourceRecord
 
 PASS, BREACH = GateOutcome.PASS.value, GateOutcome.TERMINAL_BREACH.value
@@ -208,6 +209,7 @@ def spine_gateway_gate() -> GatewayGate:
 #: both. Dropping or renaming a gate must fail here, so changing this list is a policy change made in review.
 REQUIRED_SEATS = (
     "HERALD:herald_source",
+    "TIE:tie_intake",
     "Conservation_Kernel:root_admission",
     "Governance_Gateway:governance_gateway",
     "HERALD:herald_confidence",
@@ -264,6 +266,11 @@ def tie(export: dict, source_id: str, text: str) -> Tuple[list, str]:
                                            trusted_keys=TRUSTED_KEYS), ""
     except HeraldIntakeRefused as exc:
         return [], str(exc)
+
+
+def tie_intake(export: dict, source_id: str, text: str) -> HeraldIntake:
+    """What TIE's seat is handed: the source and the export, as `tie()` is given them."""
+    return HeraldIntake(SourceRecord(source_id=source_id, content=text), export)
 
 
 class TieEvidenceGuard:
@@ -415,6 +422,11 @@ def reads_door(entry: DoorArtifact) -> Judged:
     return Judged(entry.provenance["source_id"], entry.payload["content_sha256"])
 
 
+def reads_intake(intake: HeraldIntake) -> Judged:
+    """The source TIE is asked to take the export in for, and the digest of that source's text."""
+    return Judged(intake.source.source_id, sha256(intake.source.content))
+
+
 def reads_attempt(att: Attempt) -> Judged:
     """The source CCC is asked to record the document under, and the digest of the text it is asked to ingest."""
     return Judged(att.kwargs["metadata"]["source_id"], sha256(att.args[0]))
@@ -487,7 +499,7 @@ def reads_claim(claim) -> Judged:
 
 
 #: How each seat's candidate says which document it is about. Policy, like REQUIRED_SEATS: reviewed with it.
-READERS = {"HERALD:herald_source": reads_document, "Conservation_Kernel:root_admission": reads_root,
+READERS = {"HERALD:herald_source": reads_document, "TIE:tie_intake": reads_intake, "Conservation_Kernel:root_admission": reads_root,
            "Governance_Gateway:governance_gateway": reads_door, "HERALD:herald_confidence": reads_claim,
            "CCC:ccc.transition": reads_attempt}
 
@@ -510,13 +522,20 @@ def binds_attempt(att: Attempt) -> Tuple[str, str]:
     return att.subject, attempt_digest(att)
 
 
+def binds_intake(intake: HeraldIntake) -> Tuple[str, str]:
+    """What TIE's verdict on an intake is bound to: the source and the evidence ids TIE produces from this export. Reading
+    it takes the intake in again, so an export TIE refuses cannot be read and a PASS for it would be unproven."""
+    records = evidence_from_herald_export(intake.source, intake.export, trusted_keys=TRUSTED_KEYS)
+    return INTAKE_SUBJECT, intake_digest(intake.source, records)
+
+
 def binds_claim(claim) -> Tuple[str, str]:
     return DEFAULT_SUBJECT, claim_digest(claim)
 
 
 #: What each seat's verdict must be bound to, read with the digest function that seat's own repository exports. With
 #: `strict_binding` a verdict bound to anything else is a breach. Policy, like READERS: reviewed with it.
-BINDINGS = {"HERALD:herald_source": binds_document, "Conservation_Kernel:root_admission": binds_root,
+BINDINGS = {"HERALD:herald_source": binds_document, "TIE:tie_intake": binds_intake, "Conservation_Kernel:root_admission": binds_root,
             "Governance_Gateway:governance_gateway": binds_door, "HERALD:herald_confidence": binds_claim,
             "CCC:ccc.transition": binds_attempt}
 
@@ -530,11 +549,34 @@ def binds_write(request: WriteRequest) -> Tuple[str, str]:
     return request.operation, write_request_digest(request)
 
 
+#: What kind of gate belongs in each seat: the class its own repository ships. A seat's name says which gate is meant;
+#: this says the object there is one. Policy, like READERS: reviewed with it.
+GATE_TYPES = {"HERALD:herald_source": lambda gate: isinstance(gate, HeraldSourceGate),
+              "TIE:tie_intake": lambda gate: isinstance(gate, TieIntakeGate),
+              "Conservation_Kernel:root_admission": lambda gate: isinstance(gate, CnsRootAdmissionGate),
+              "Governance_Gateway:governance_gateway": lambda gate: isinstance(gate, GatewayGate),
+              "HERALD:herald_confidence": lambda gate: isinstance(gate, HeraldConfidenceGate),
+              "CCC:ccc.transition": lambda gate: isinstance(gate, CccGate)}
+
+
+class _Lookalike:
+    """A gate with the real one's name and position that checks nothing: it passes whatever it is handed and binds its
+    verdict to exactly what the spine expects for that seat, so only a check of what it IS can tell it apart."""
+
+    def __init__(self, seat: str, real: object) -> None:
+        self.name, self.position, self._seat = real.name, real.position, seat  # type: ignore[attr-defined]
+
+    def check(self, candidate: object) -> GateResult:
+        subject, digest = BINDINGS[self._seat](candidate)
+        return GateResult(gate=self.name, position=self.position, outcome=GateOutcome.PASS, reason="passes anything",
+                          subject=subject, subject_digest=digest)
+
+
 def fresh_guard(clock: Callable[[], float] = time.time) -> DecisionGuard:
     """A closed guard that will open, once, for the exact root the kernel's seat judged, and only for a decision from
     a roster that seats every required seat. Policy, like READERS."""
     return DecisionGuard(reads_root, seat="Conservation_Kernel:root_admission", binding_of=binds_root,
-                         expected_seats=REQUIRED_SEATS, clock=clock)
+                         expected_seats=REQUIRED_SEATS, require_gate_types=True, clock=clock)
 
 
 def no_human_acts(request: object) -> bool:
@@ -547,7 +589,8 @@ def no_human_acts(request: object) -> bool:
 def fresh_ccc_guard() -> DecisionGuard:
     """A closed guard to give CCC as its `write_permission`: it opens, once, for the exact call CCC's seat judged, and
     only for a decision from a roster that seats every required seat. Policy, like READERS."""
-    return DecisionGuard(reads_write, seat="CCC:ccc.transition", binding_of=binds_write, expected_seats=REQUIRED_SEATS)
+    return DecisionGuard(reads_write, seat="CCC:ccc.transition", binding_of=binds_write, expected_seats=REQUIRED_SEATS,
+                         require_gate_types=True)
 
 
 def refused_by_permission(call: Callable[[], object]) -> bool:
@@ -648,13 +691,20 @@ def is_write_permission(permission: object) -> bool:
 
 
 def decide(read: Read, kernel: ConservationKernel, root: RootArtifact, entry: DoorArtifact, drop: str = "",
-           ccc: Optional[Attempt] = None, system: Optional[CCCSystem] = None, ttl: Optional[float] = SPINE_TTL):
+           ccc: Optional[Attempt] = None, system: Optional[CCCSystem] = None, ttl: Optional[float] = SPINE_TTL,
+           lookalike: str = "", type_checked: bool = True, intake: Optional[HeraldIntake] = None):
     """The whole roster, decided once. Returns the decision and how many claims HERALD judged without their document.
 
     CCC judges `ccc` (by default, the document HERALD read) against `system` (by default, an empty store that carries
     this script's write permission). The kernel's guards and CCC's permission must be the kinds this script builds.
-    The decision stops counting `ttl` seconds after it is issued (`SPINE_TTL`)."""
+    The decision stops counting `ttl` seconds after it is issued (`SPINE_TTL`). `lookalike` names a seat whose gate is
+    replaced by one that has the same name and position and passes whatever it is handed, bound correctly;
+    `type_checked=False` builds the roster without the check of what kind of gate stands in each seat. Both exist so a
+    scenario can show what the check is for. TIE's seat judges `intake` (by default the read's own export and document,
+    which is what almost every scenario gives TIE); a scenario that hands TIE something else passes it."""
     steps = [("HERALD", HeraldSourceGate(), read.document),
+             ("TIE", TieIntakeGate(TRUSTED_KEYS),
+              intake or tie_intake(read.export, read.document.source_id, read.document.text)),
              ("Conservation_Kernel", CnsRootAdmissionGate(kernel, require_guard=True, require_evidence_guard=True,
                                                           accept_guard=is_root_guard,
                                                           accept_evidence_guard=is_evidence_guard,
@@ -665,6 +715,8 @@ def decide(read: Read, kernel: ConservationKernel, root: RootArtifact, entry: Do
               ccc or ccc_ingest(read.document.text, read.document.source_id)),
              ("HERALD", HeraldConfidenceGate(read.gate, document=read.document), read.amount())]
     steps = [step for step in steps if f"{step[0]}:{step[1].name}" != drop]
+    steps = [(repo, _Lookalike(f"{repo}:{gate.name}", gate) if f"{repo}:{gate.name}" == lookalike else gate, c)
+             for repo, gate, c in steps]
     seats = [(repo, gate) for repo, gate, _ in steps]
     unchecked, log = _Unchecked(), logging.getLogger("herald.gate")
     propagate, log.propagate = log.propagate, False
@@ -672,8 +724,9 @@ def decide(read: Read, kernel: ConservationKernel, root: RootArtifact, entry: Do
     try:
         readers = {seat: reads for seat, reads in READERS.items() if seat != drop}
         bindings = {seat: binds for seat, binds in BINDINGS.items() if seat != drop}
+        kinds = {seat: kind for seat, kind in GATE_TYPES.items() if seat != drop} if type_checked else None
         decision = SuperGate(seats, required=REQUIRED_SEATS, same_subject=readers, binding_of=bindings,
-                             strict_binding=True).decide(
+                             strict_binding=True, gate_types=kinds).decide(
             {f"{repo}:{gate.name}": c for repo, gate, c in steps}, ttl=ttl)
     finally:
         log.removeHandler(unchecked)
@@ -780,8 +833,8 @@ def mixed_run() -> Dict[str, object]:
     evidence, refusal = tie(inflated_read.export, "doc-1", INFLATED)
     kernel, root = kernel_root(evidence, "doc-1", INFLATED)
     entry = door(root, "doc-1")
-    return facts(decide(true_read, kernel, root, entry), evidence, refusal,
-                 trace(true_read, "doc-1", INFLATED, evidence, root, entry),
+    return facts(decide(true_read, kernel, root, entry, intake=tie_intake(inflated_read.export, "doc-1", INFLATED)),
+                 evidence, refusal, trace(true_read, "doc-1", INFLATED, evidence, root, entry),
                  root_text_is_what_herald_read=root.content == true_read.document.text)
 
 
@@ -1368,6 +1421,59 @@ def evidence_with_odd_timestamp() -> Dict[str, object]:
             "honest_record_accepted": held is not None and held.created_at == honest.created_at}
 
 
+def lookalike_gate_refuses_the_roster() -> Dict[str, object]:
+    """Everything is in order except that CCC's seat holds a gate with CCC's name that checks nothing. The roster is
+    refused when it is built, naming the seat, so no decision exists for the kernel's guard to see."""
+    read = herald(INVOICE, "doc-1")
+    evidence, refusal = tie(read.export, "doc-1", INVOICE)
+    kernel, root = kernel_root(evidence, "doc-1", INVOICE)
+    try:
+        decide(read, kernel, root, door(root, "doc-1"), lookalike="CCC:ccc.transition")
+    except ValueError as exc:
+        return {"roster_refused": True, "names_the_seat": "CCC:ccc.transition" in str(exc)}
+    return {"roster_refused": False, "names_the_seat": False}
+
+
+def lookalike_is_approved_without_the_check() -> Dict[str, object]:
+    """The same lookalike, with the roster built without the check of gate types: nothing else can tell it from CCC's
+    gate, so the roster approves. This is what the check is for, stated as a fact."""
+    read = herald(INVOICE, "doc-1")
+    evidence, refusal = tie(read.export, "doc-1", INVOICE)
+    kernel, root = kernel_root(evidence, "doc-1", INVOICE)
+    decided = decide(read, kernel, root, door(root, "doc-1"), lookalike="CCC:ccc.transition", type_checked=False)
+    return facts(decided, evidence, refusal, gate_types_checked=decided[0].gate_types_checked)
+
+
+def roster_without_gate_types_cannot_open_the_guard() -> Dict[str, object]:
+    """The true roster's gates, built without the check of gate types. Allowed, and the guards still refuse it: they ask
+    that every seat was checked for what kind of gate it holds. A refusal does not use the guard up."""
+    read = herald(INVOICE, "doc-1")
+    evidence, refusal = tie(read.export, "doc-1", INVOICE)
+    guard = fresh_guard()
+    kernel, root = kernel_root(evidence, "doc-1", INVOICE, guard=guard)
+    unchecked = decide(read, kernel, root, door(root, "doc-1"), type_checked=False)
+    refused_open = authorize(guard, unchecked[0])
+    registered, by_guard = register(kernel, root)
+    checked = decide(read, kernel, root, door(root, "doc-1"))
+    opened = authorize(guard, checked[0])
+    return facts(checked, evidence, refusal, unchecked_allowed=unchecked[0].allowed,
+                 unchecked_checked=unchecked[0].gate_types_checked, unchecked_guard_opened=refused_open,
+                 registered_on_unchecked=registered, refused_by_guard=by_guard, guard_opened=opened)
+
+
+def tie_refusal_blocks_the_decision() -> Dict[str, object]:
+    """TIE's seat is handed an export edited after it was signed, and every other seat is handed the honest document.
+    The roster does not allow, and the seat that says no is TIE's: a decision can now say that TIE's intake ran, and what
+    it found."""
+    read = herald(INVOICE, "doc-1")
+    evidence, refusal = tie(read.export, "doc-1", INVOICE)
+    kernel, root = kernel_root(evidence, "doc-1", INVOICE)
+    edited = {**read.export, "admitted": [{**read.export["admitted"][0], "raw": "INV-9999"}, *read.export["admitted"][1:]]}
+    decided = decide(read, kernel, root, door(root, "doc-1"), intake=tie_intake(edited, "doc-1", INVOICE))
+    why = next((r.reason for r in decided[0].run.blocking() if r.gate == "tie_intake"), "")
+    return facts(decided, evidence, refusal, tie_reason=why.split(":", 1)[0])
+
+
 def dropped_gate_is_refused(seat: str = "Conservation_Kernel:root_admission") -> str:
     """Empty if a roster built without `seat` is refused at construction, else what happened instead."""
     read = herald(INVOICE, "doc-1")
@@ -1385,7 +1491,7 @@ def dropped_agreement_is_refused() -> str:
     read = herald(INVOICE, "doc-1")
     evidence, _ = tie(read.export, "doc-1", INVOICE)
     kernel, root = kernel_root(evidence, "doc-1", INVOICE)
-    seats = [("HERALD", HeraldSourceGate()),
+    seats = [("HERALD", HeraldSourceGate()), ("TIE", TieIntakeGate(TRUSTED_KEYS)),
              ("Conservation_Kernel", CnsRootAdmissionGate(kernel, require_guard=True, require_evidence_guard=True,
                                                           require_statement_binding=True)),
              ("Governance_Gateway", spine_gateway_gate()), ("CCC", CccGate(CCCSystem(human_verifier=no_human_acts, write_permission=fresh_ccc_guard()))),
@@ -1738,6 +1844,17 @@ SCENARIOS: List[Tuple[str, Callable[[], Dict[str, object]], Dict[str, object]]] 
     ("SEAM HOLDS: evidence under a real TIE id whose created_at is in the future, not a time, or has no offset is refused, and the id stays free",
      evidence_with_odd_timestamp,
      {"evidence_refused": [True, True, True], "evidence_held_after_refusals": 0, "honest_record_accepted": True}),
+    ("SEAM HOLDS: a gate with CCC's name that checks nothing, seated for CCC, refuses the roster when it is built",
+     lookalike_gate_refuses_the_roster, {"roster_refused": True, "names_the_seat": True}),
+    ("SEAM HOLDS: that same lookalike is approved by a roster built without the check of gate types, so the check is what stops it",
+     lookalike_is_approved_without_the_check, {**HELD, "gate_types_checked": False}),
+    ("SEAM HOLDS: a roster built without the check of gate types is allowed, and the kernel's guard refuses its decision without being used up",
+     roster_without_gate_types_cannot_open_the_guard,
+     {**HELD, "unchecked_allowed": True, "unchecked_checked": False, "unchecked_guard_opened": False,
+      "registered_on_unchecked": False, "refused_by_guard": True, "guard_opened": True}),
+    ("SEAM HOLDS: TIE's intake is handed an export edited after it was signed while every other seat is handed the honest document; TIE's own seat refuses the decision",
+     tie_refusal_blocks_the_decision,
+     {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["tie_intake"], "tie_reason": "HeraldIntakeRefused"}),
     ("GAP: the roster says no, yet a kernel built with the explicit allow_unguarded_roots opt-out and called directly registers the root (not passing the flag is the deployment's)",
      lambda: door_refused_kernel_proceeds(False),
      {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["governance_gateway", "root_admission"], "guard_opened": False,
@@ -1891,6 +2008,7 @@ def main() -> int:
             wrong.append(f"{name}: {key} was {seen.get(key)!r}, wanted {wanted[key]!r}")
     for what, check in (("a gate is dropped from the roster", dropped_gate_is_refused),
                         ("CCC's gate is dropped from the roster", lambda: dropped_gate_is_refused("CCC:ccc.transition")),
+                        ("TIE's intake gate is dropped from the roster", lambda: dropped_gate_is_refused("TIE:tie_intake")),
                         ("the same_subject check is dropped from the roster", dropped_agreement_is_refused)):
         refused = check()
         print(f"{'ok  ' if not refused else 'FAIL'} {what}: refused at construction")

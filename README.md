@@ -186,7 +186,7 @@ How far this has got is in `docs/STATUS.md` and in "What works" and "What does n
 | hop | what it does with the document |
 |---|---|
 | HERALD | reads it and extracts claims, judging the document first and then each claim |
-| TIE | records HERALD's signed export as evidence, and refuses an export that was changed |
+| TIE | records HERALD's signed export as evidence, and refuses an export that was changed; its intake gate (`TieIntakeGate`) reports which |
 | Conservation_Kernel | judges a root artifact built from that evidence before it becomes ancestry |
 | Governance_Gateway | judges the artifact at its admission door |
 | CCC | judges the attempt to ingest the document into its store |
@@ -201,7 +201,7 @@ are also shipped as library functions in the [Spine](https://github.com/wking532
 
 Each of the five is tested alone and binds its own verdict to what it judged. What no single suite can see is the
 seams: whether the document that reaches the last door is the one HERALD read, and whether a verdict at one hop says
-anything about the next. The spine holds the five gates in one roster (`SuperGate`), refuses a decision unless every
+anything about the next. The spine holds the six gates in one roster (`SuperGate`), TIE's intake among them,, refuses a decision unless every
 seat judged the same document (`same_subject`), and turns an approved decision into a one-use permission
 (`DecisionGuard`) that the kernel needs to register a root and CCC needs to write. A refused decision, or one written
 by hand, opens nothing.
@@ -210,6 +210,11 @@ The same approval also leaves the process. In the PORTABLE scenarios the roster 
 message (`cns_interop`), and the kernel and CCC act on it through a `RemoteDecisionGuard` that holds only the
 roster's public identity, the identity it acts for and a shared ledger file, so a separate program can check the
 approval and spend it once. Neither the kernel nor CCC changed.
+
+One use holds per ledger, not across ledgers. A deployment must have every process that can act on one decision share
+ONE ledger, and must not start a second ledger for the same operator: a process with its own ledger accepts an approval
+another one already spent, and the spine records that as a GAP. CNS cannot enforce this, because a ledger's identity
+belongs to the party that keeps it and to the deployment.
 
 The script then breaks the run at each seam (a document relabelled, an inflated invoice, an export edited after it was
 signed, a decision copied by hand, a direct write after a "no") and states what must happen. A seam that holds is a

@@ -16,7 +16,7 @@ dependencies = []
 # export key with it, and the chains workflow installs this extra. Nothing in the packages imports it.
 crypto = ["cryptography>=42"]
 anthropic = ["anthropic>=0.116.0,<1"]
-dev = ["pytest>=7", "mypy>=1.8", "ruff==0.17.2", "cryptography>=42", "anthropic>=0.116.0,<1"]
+dev = ["pytest>=7", "mypy>=1.8", "ruff==0.17.2", "cryptography>=42", "anthropic>=0.116.0,<1", "pyyaml>=6"]
 
 [tool.setuptools.packages.find]
 # The wheel carries two packages. `cns` is the shapes package and stays
