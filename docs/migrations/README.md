@@ -6,9 +6,10 @@ of classes CNS already carries. Nothing about them needs designing. They are
 deletions.
 
 Each patch here was generated and validated against a checkout of the
-consumer, but **not applied**: this session can modify `wking53214/CNS` and
-nothing else, by design. Applying them is a decision for whoever owns the
-consumer repository.
+consumer. The table below marks the one that has since been applied; the
+others are not recorded as applied. The session that wrote them could modify
+`wking53214/CNS` and nothing else, by design. Applying them is a decision for
+whoever owns the consumer repository.
 
 | patch | consumer | what it does | risk | validated by | status |
 |---|---|---|---|---|---|

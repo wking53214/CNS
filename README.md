@@ -1,7 +1,7 @@
 # cns
 
 > **Status, checked 2026-11-12 at `main` `038eae6`.** The current release is `v4.4.0` (tag at `3c33217`, recorded in
-> `contracts/cns-releases.json` on 2026-11-30); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (`ruff`, `mypy` and
+> `contracts/cns-releases.json` on 2026-11-30); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (at `911f4b0`, EXECUTED 2026-12-09, Python 3.13, clean virtual environment with the `dev` extra: 2565 passed, none skipped) (`ruff`, `mypy` and
 > `release --check` were not re-run). `chains/spine_run.py` 164 of 164 and `chains/evidence_spine.py` 56 results, 3 of
 > them recorded GAPs, exit 0, both against the floating `main` of the sibling repositories; for beta and delta that is
 > newer than the commits `contracts/spine-manifest.json` names, and the `spine-pinned` job is the run at those commits.
@@ -12,8 +12,8 @@
 > the earlier `v4.0.0` pins, which were all moved on 2026-11-20. ZTS also pins `v3.0.0` in its `cns-3` workflow job on purpose, to hold the
 > dock's acceptance of major 3. No direct pin: STACK-Kernel and p3-2-governance-research. Not read: composition-engine, WATCHER and
 > synapsis (not cloneable from here), and Ecology, which was retired and deleted on 2026-11-13. This list is a snapshot from the
-> checker's output, not a ledger; rerun the checker for the current state. GitHub Releases exist for `v2.2.0` (latest), `v2.1.0`,
-> `v2.0.0` and `v1.5.1`; later tags have their text in `docs/releases/` or the changelog and no Release.
+> checker's output, not a ledger; rerun the checker for the current state. GitHub Releases exist for `v4.3.0` (latest), `v4.0.0`, `v2.2.0`,
+> `v2.1.0`, `v2.0.0` and `v1.5.1` (read from the releases API on 2026-12-09); other tags, `v4.4.0` among them, have their text in `docs/releases/` or the changelog and no Release.
 
 The central nervous system of the library: one package holding
 the contracts every repo joins on.
@@ -22,19 +22,21 @@ Where the five-repository circuit stood on 2026-11-06 (what was checked, what it
 still open; older than this README and not refreshed): [docs/STATUS.md](docs/STATUS.md). Which three repositories were released from the circuit, why, and what
 remains to be done: [docs/RELEASED_SEATS.md](docs/RELEASED_SEATS.md).
 
+Contents: [Role Within ≡TACK](#role-within-tack) | [The interoperability foundation](#the-interoperability-foundation-read-this-first) | [What CNS is for](#what-cns-is-for) | [The rule](#the-rule) | [What is here](#what-is-here) | [Required gate rosters](#required-gate-rosters) | [The stack manifest](#the-stack-manifest) | [Consuming it](#consuming-it) | [Anthropic model-provider adapter](#anthropic-model-provider-adapter) | [Versioning](#versioning) | [Where the six spine repositories stand](#where-the-six-spine-repositories-stand) | [What works](#what-works) | [What does not work, or is not proven](#what-does-not-work-or-is-not-proven) | [What broke and how it was fixed](#what-broke-and-how-it-was-fixed) | [Ceilings code cannot fix](#ceilings-code-cannot-fix) | [Name disagreements](#name-disagreements) | [License](#license)
+
 ## Role Within ≡TACK
 
 - **What it is.** The shared vocabulary: one package of shapes (gate, verdict, row, run record, digest) that other ≡TACK repositories import so they can read each other's verdicts.
 - **What it owns.** The shapes and pure functions of them in `cns/`, such as `cns.gate.subject_digest`. Behavior written against the shapes lives beside the package in `cns_composition/` (the circuit runner, the stack manifest, admission checks), never inside it (`CLAUDE.md` rule 3, held by `tests/test_graph.py`).
 - **What it contributes.** A common verdict (PASS, RETRY, TERMINAL_BREACH), a digest that binds a verdict to the content it judged, and cross-repository checks (the spine run, the circuit install check, the links check).
-- **What it does not own.** Policy definition and authentication. The `cns` package (the shapes) decides nothing and enforces nothing. A digest-bound verdict says who judged what, not that anyone may act. The receiving system keeps authority (see "How it works, and where authority stays"). Signing, signature checking, freshness and replay checking of UAI-1 envelopes live in UAI-2, not here.
+- **What it does not own.** Policy definition and authentication. The `cns` package (the shapes) judges nothing and enforces nothing: `cns.gate.resolve` only combines the verdicts it is handed into one fail-closed outcome, and the caller still decides what to do with it. A digest-bound verdict says who judged what, not that anyone may act. The receiving system keeps authority (see "How it works, and where authority stays"). Signing, signature checking, freshness and replay checking of UAI-1 envelopes live in UAI-2, not here.
 - **Where `cns_composition` goes beyond shapes.** Two parts of the composition package take part in a decision when a caller wires them in, as the evidence spine script does. `SuperGate` holds a roster of other repositories' gates and resolves their verdicts into one go or no-go. It adds no judgment of its own, and its module calls itself "the one place that says go". `DecisionGuard` turns an approved decision into a one-use permission that a kernel or a store asks before it writes. It answers no after a refusal, after a first use, or for a different document. Both work inside one process: the proof that a decision was issued is a process-local key, and the record of spent decisions lives in that process (the module's own notes say so). Across processes the spine script uses UAI-2's `RemoteDecisionGuard` instead. So the diagram's line "grants no permission" is true of the `cns` package and not of `DecisionGuard`.
 - **Depends on.** The Python standard library for the two packages, plus the optional `anthropic` SDK for the provider adapter. The circuit checks pull sibling repositories at pinned commits. At `6e713e5` the `chains` workflow pins HERALD by commit, version and code hash, and checks out the `main` of TIE, Conservation_Kernel, Governance_Gateway, CCC and UAI-2 (INSPECTED 2026-11-17). Two chain scripts (`chains/evidence_spine.py`, `chains/uai_to_ccc.py`) and three evidence scripts under `docs/evidence/` import `cns_interop`, which lives in UAI-2 and is not in this repository or its wheel. UAI-2 in turn depends on CNS (it pins the tag v4.0.0). The two repositories therefore depend on each other: UAI-2's package needs `cns`, and these CNS scripts need UAI-2. Running the evidence spine needs UAI-2 on the Python path; without it the script stops at an import error (EXECUTED 2026-11-17).
 - **Depended on by.** Many repositories import it. `contracts/cns-links.json` is the ledger (42 entries per this README, checked 2026-10-22; not re-checked 2026-11-15).
 - **Verified versus declared.** Verified by tests: shapes, digest, composition rules (below). A connector existing in another repository does not mean that repository's application uses it (see "CNS connection").
 - **Failure behavior.** Shapes refuse bad input with an error (for example `subject_digest` refuses subclasses of builtin types). A skipped test fails the run (`conftest.py`).
 
-EXECUTED 2026-11-15 at `5ad55ce`: `python3 -m pytest -q` in a clean checkout, 2303 passed, no skips. The status block above is dated 2026-11-12 and was not rewritten here; its repository pin counts and test figure (2170) are older than this run. `ruff`, `mypy` and `release --check` were not run. Re-run 2026-11-17 at `6e713e5` (version 4.1.0), same command: 2298 passed, no skips. License: Apache-2.0 (`LICENSE`).
+EXECUTED 2026-11-15 at `5ad55ce`: `python3 -m pytest -q` in a clean checkout, 2303 passed, no skips. The status block above is dated 2026-11-12 and was not rewritten here; its repository pin counts and test figure (2170) are older than this run. `ruff`, `mypy` and `release --check` were not run. Re-run 2026-11-17 at `6e713e5` (version 4.1.0), same command: 2298 passed, no skips. At `911f4b0` on 2026-12-09 the same command gave 2565 passed, no skips. License: Apache-2.0 (`LICENSE`).
 
 ## The interoperability foundation (read this first)
 
@@ -420,7 +422,7 @@ signed checkpoint carries no freshness); or that the checkpoint and the trust li
 only the caller can know. The runner holds each of these refusals with the two commands as separate processes
 (`package:` scenarios) and records the two limits above as gaps (`signed: GAP` and `store: GAP` scenarios).
 
-**Signing through SIGNET.** [SIGNET](https://github.com/wking53214/SIGNET) is the keyholder: one program, running as its own process, that holds the private keys, signs only bytes that start with each purpose's label, writes every signature to a hash-chained log before it releases it, and publishes one signed registry of keys that every checker reads. Seven scenarios (`signet:`) start a real SIGNET through its own command line (`chains/signet_live.py`) and plug its `sign` and `verify` callables into the same slots, so zeta, beta and delta do not change. The whole strict spine runs with zeta's lock results and delta's receipt signed by SIGNET and checked through its registry, yields the same Decision as an unsigned run, and leaves one log line per signature that verifies. A lock result signed by another SIGNET is refused by beta; with SIGNET down, beta makes no Decision; a key revoked in the next registry version is refused, although SIGNET still signs with it until it is restarted; zeta's key cannot sign a delta receipt (SIGNET refuses the wrong label); the runner loads none of SIGNET's key store, server, log or config, so it holds no key; and SIGNET's own zeta, beta and delta pins must be the commits `contracts/spine-manifest.json` names. CI checks SIGNET out at a pinned commit, the way it pins HERALD. What this does not show: SIGNET and the runner run as one account here (SIGNET prints its same-account warning), so this proves the wiring and fail-closed behaviour, not the separation between accounts, which needs a second account or container; a caller SIGNET allows can still get a real signature over false content, now logged and attributable but not stopped; revocation reaches a checker only if it is handed the new registry and remembers the highest version it accepted; and SIGNET's keys are still files, not a hardware device. SIGNET's own README states these limits in full.
+**Signing through SIGNET.** [SIGNET](https://github.com/wking53214/SIGNET) is the keyholder: one program, running as its own process, that holds the private keys, signs only bytes that start with each purpose's label, writes every signature to a hash-chained log before it releases it, and publishes one signed registry of keys that every checker reads. Eight scenarios (`signet:`) start a real SIGNET through its own command line (`chains/signet_live.py`) and plug its `sign` and `verify` callables into the same slots, so zeta, beta and delta do not change. The whole strict spine runs with zeta's lock results and delta's receipt signed by SIGNET and checked through its registry, yields the same Decision as an unsigned run, and leaves one log line per signature that verifies. A lock result signed by another SIGNET is refused by beta; with SIGNET down, beta makes no Decision; a key revoked in the next registry version is refused, although SIGNET still signs with it until it is restarted; zeta's key cannot sign a delta receipt (SIGNET refuses the wrong label); the runner loads none of SIGNET's key store, server, log or config, so it holds no key; and SIGNET's own zeta, beta and delta pins must be the commits `contracts/spine-manifest.json` names. CI checks SIGNET out at a pinned commit, the way it pins HERALD. What this does not show: SIGNET and the runner run as one account here (SIGNET prints its same-account warning), so this proves the wiring and fail-closed behaviour, not the separation between accounts, which needs a second account or container; a caller SIGNET allows can still get a real signature over false content, now logged and attributable but not stopped; revocation reaches a checker only if it is handed the new registry and remembers the highest version it accepted; and SIGNET's keys are still files, not a hardware device. SIGNET's own README states these limits in full.
 
 ## The rule
 
@@ -478,6 +480,8 @@ must. Revisit this entry when a second repository reads the summary.
 | `cns.inspection` | `InspectionResult`, `InspectionFinding`, `InspectionStage`, `InspectionState` | new in 4.3.0; what an inspector reports about one exact text: who inspected, at which stage (`before_cleaning` or `final_text`), whether it looked (`not_inspected` or `inspected`), and what it found. Findings only: no verdict, signature or authority. Reading, fingerprinting and checking a result against text are in `cns_composition.inspection_result`; the answer key is `contracts/inspection-vectors.json` |
 | `cns.finding` | `Finding` | new in 1.8.0; one defect Ghost Tools reported, as Warden, the Drafter and the Finisher read it |
 | `cns.stack` | `StackPin`, `StackManifest` | new in 1.5.0; which checkouts belong together, the join key the governance circuit (Warden) reads |
+| `cns.gate` | `GatePosition`, `GateOutcome`, `RetryKind`, `GateResult`, `Gate` (Protocol), `GateChain`, `resolve`, `subject_digest`, `unbound`, `DigestRef` | the ordered two-ended decision contract (an origin condition before execution, an outcome condition on the result); see `cns/gate.py` |
+| `cns.authority` | `AuthorityKind` | what a statement rests on, so a person's judgement is never confused with a machine's; the vocabulary HERALD and TIE already use, as one shape (see `cns/authority.py`) |
 
 2.1.0 adds three optional fields and nothing else. `cns.seat.Evidence.ghost_severity` maps a finding id to the
 scanner's own severity word (Ghost: critical, major, minor, informational), so a judge can tell a new minor finding
@@ -725,6 +729,8 @@ works, but a tag says which contract you are joining on. The newest tag, `v4.4.0
 the `[4.4.0]` entry of `CHANGELOG.md`, what 4.3.0 adds is in the `[4.3.0]` entry, what 4.2.0 adds is in the `[4.2.0]` entry, what 4.1.0 adds is in the `[4.1.0]` entry, what 4.0.0 adds is in the `[4.0.0]` entry, what 3.0.0 adds is in `CHANGELOG.md`, and
 `docs/migrations/2.0.0.md` says what each consumer does about 2.0.0.
 
+Which scripts need sibling repositories (checked 2026-12-09 by importing each script in a clean copy of this repository with only `cns` installed): `chains/spine_run.py`, `chains/make_package.py` and `chains/store_worker.py` stop at `ModuleNotFoundError: alpha`; `chains/evidence_spine.py` and `chains/uai_to_ccc.py` at `ccc`; `chains/ecology_answer.py` at `dit`; `chains/full_chain.py` at `dgk`; `chains/verify_package.py` at `delta`. The `cns` and `cns_composition` packages and their tests need no sibling. Who pins which release is in [docs/CNS_PINS.md](docs/CNS_PINS.md), a dated audit, and `contracts/cns-links.json`, the ledger of links; rerun `python -m cns_composition.cns_versions` for the current state.
+
 ## Anthropic model-provider adapter
 
 CNS now includes an optional Anthropic adapter in
@@ -865,13 +871,13 @@ checker to trust these annotations, so it is asserted rather than assumed.
 ## Where the six spine repositories stand
 
 HERALD, TIE, Conservation_Kernel, Governance_Gateway, CCC and this repository. The CNS pins were read from each
-repository's `main` on 2026-11-11. The test counts and CI results of the five consumers are from 2026-10-30 and have
+repository's `main` on 2026-11-11. This section is a snapshot of that date and is not current: the release is now `v4.4.0`, and the status block at the top of this file records that every repository it lists had moved to `v4.1.0` by 2026-11-20. The test counts and CI results of the five consumers are from 2026-10-30 and have
 not been re-measured since; CNS's own row was measured on 2026-11-11. For the consumers the first count is the
 repository's own suite with CNS absent, the second with the `cns` extra installed.
 
 | Repository | Version | Tag and GitHub Release | CI on main | Tests (no CNS / with CNS) | CNS pin |
 |---|---|---|---|---|---|
-| CNS | 4.4.0, tagged | Tags `v0.1.0` to `v4.4.0`. Releases: `v4.4.0` (latest), `v4.3.0`, `v2.2.0`, `v2.1.0`, `v2.0.0` and `v1.5.1`; `v2.3.0`, `v2.4.0` and `v3.0.0` have their text in `docs/releases/` and no Release. | `ci` and `links` green at `27b0bad` on 2026-11-11; `stack` red (the install file does not resolve until the circuit is re-pinned) | 2150 passed, 0 skipped (measured 2026-11-11 at `27b0bad` in a clean worktree) | not applicable |
+| CNS | 4.4.0, tagged | Tags `v0.1.0` to `v4.4.0`. Releases: `v4.3.0` (latest), `v4.0.0`, `v2.2.0`, `v2.1.0`, `v2.0.0` and `v1.5.1` (read from the releases API on 2026-12-09; `v4.4.0` has no Release); `v2.3.0`, `v2.4.0` and `v3.0.0` have their text in `docs/releases/` and no Release. | `ci` and `links` green at `27b0bad` on 2026-11-11; `stack` red (the install file does not resolve until the circuit is re-pinned) | 2150 passed, 0 skipped (measured 2026-11-11 at `27b0bad` in a clean worktree); 2565 passed, 0 skipped at `911f4b0` (measured 2026-12-09) | not applicable |
 | HERALD | 0.3.0 | none | green | 436 / 464 | the tag `v2.3.0` |
 | TIE | 0.1.0 | none | green | 61 and 1 skipped / 182 | the tag `v2.3.0` |
 | Conservation_Kernel | 0.3.0 | none | green | 177 and 2 skipped / 320 | the tag `v2.3.0` |
@@ -881,7 +887,7 @@ repository's own suite with CNS absent, the second with the `cns` extra installe
 What this means, plainly:
 
 - The five consumers all pin the same tag, `v2.3.0`, so their pins agree with each other but are two releases behind
-  the current `v3.0.0`. They run 2.3.0's behaviour until each moves; the move is part of the 3.0.0 sweep
+  the `v3.0.0` that was current then. They run 2.3.0's behaviour until each moves; the move is part of the 3.0.0 sweep
   ([runbook](docs/releases/v3.0.0-sweep-runbook.md)). Tagging and the version are the owner's decision.
 - Only this repository has tags and releases. The other five have a version in their package and nothing tagged.
 - The evidence spine (`chains/evidence_spine.py`) ran end to end on 2026-11-11 at CNS `main` `27b0bad`, with the five
