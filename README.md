@@ -729,6 +729,8 @@ works, but a tag says which contract you are joining on. The newest tag, `v4.4.0
 the `[4.4.0]` entry of `CHANGELOG.md`, what 4.3.0 adds is in the `[4.3.0]` entry, what 4.2.0 adds is in the `[4.2.0]` entry, what 4.1.0 adds is in the `[4.1.0]` entry, what 4.0.0 adds is in the `[4.0.0]` entry, what 3.0.0 adds is in `CHANGELOG.md`, and
 `docs/migrations/2.0.0.md` says what each consumer does about 2.0.0.
 
+Which scripts need sibling repositories (checked 2026-12-09 by importing each script in a clean copy of this repository with only `cns` installed): `chains/spine_run.py`, `chains/make_package.py` and `chains/store_worker.py` stop at `ModuleNotFoundError: alpha`; `chains/evidence_spine.py` and `chains/uai_to_ccc.py` at `ccc`; `chains/ecology_answer.py` at `dit`; `chains/full_chain.py` at `dgk`; `chains/verify_package.py` at `delta`. The `cns` and `cns_composition` packages and their tests need no sibling. Who pins which release is in [docs/CNS_PINS.md](docs/CNS_PINS.md), a dated audit, and `contracts/cns-links.json`, the ledger of links; rerun `python -m cns_composition.cns_versions` for the current state.
+
 ## Anthropic model-provider adapter
 
 CNS now includes an optional Anthropic adapter in
