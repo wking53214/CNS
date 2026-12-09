@@ -865,7 +865,7 @@ checker to trust these annotations, so it is asserted rather than assumed.
 ## Where the six spine repositories stand
 
 HERALD, TIE, Conservation_Kernel, Governance_Gateway, CCC and this repository. The CNS pins were read from each
-repository's `main` on 2026-11-11. The test counts and CI results of the five consumers are from 2026-10-30 and have
+repository's `main` on 2026-11-11. This section is a snapshot of that date and is not current: the release is now `v4.4.0`, and the status block at the top of this file records that every repository it lists had moved to `v4.1.0` by 2026-11-20. The test counts and CI results of the five consumers are from 2026-10-30 and have
 not been re-measured since; CNS's own row was measured on 2026-11-11. For the consumers the first count is the
 repository's own suite with CNS absent, the second with the `cns` extra installed.
 
@@ -881,7 +881,7 @@ repository's own suite with CNS absent, the second with the `cns` extra installe
 What this means, plainly:
 
 - The five consumers all pin the same tag, `v2.3.0`, so their pins agree with each other but are two releases behind
-  the current `v3.0.0`. They run 2.3.0's behaviour until each moves; the move is part of the 3.0.0 sweep
+  the `v3.0.0` that was current then. They run 2.3.0's behaviour until each moves; the move is part of the 3.0.0 sweep
   ([runbook](docs/releases/v3.0.0-sweep-runbook.md)). Tagging and the version are the owner's decision.
 - Only this repository has tags and releases. The other five have a version in their package and nothing tagged.
 - The evidence spine (`chains/evidence_spine.py`) ran end to end on 2026-11-11 at CNS `main` `27b0bad`, with the five
