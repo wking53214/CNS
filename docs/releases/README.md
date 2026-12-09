@@ -9,7 +9,7 @@ Before 2026-10-30 GitHub had two Releases: `v1.5.1`, published 2026-10-11 with n
 a draft with no title and no notes. On 2026-10-30 the owner published `v2.2.0` as the latest release, gave `v1.5.1`
 its title and text, and created Releases for `v2.0.0` and `v2.1.0`, each with the text of its file here; the tags did
 not move. The other ten tags (v2.3.0 included) have no Release: the owner decided that for the older nine, and v2.3.0 is
-awaiting its text. Checked on 2026-11-07: four Releases exist on GitHub, and the repository has fourteen tags. Publishing or editing a Release is done by
+awaiting its text. Checked on 2026-11-07: four Releases exist on GitHub, and the repository has fourteen tags. Checked on 2026-12-09 from the releases API: six Releases exist (`v4.3.0` latest, `v4.0.0`, `v2.2.0`, `v2.1.0`, `v2.0.0`, `v1.5.1`) and the repository has 21 tags; `v2.2.0` is no longer the latest. Publishing or editing a Release is done by
 the owner on GitHub; these files do not do it.
 
 | tag | type | package | GitHub Release |
@@ -17,7 +17,7 @@ the owner on GitHub; these files do not do it.
 | [`v3.0.0`](v3.0.0.md) | annotated | 3.0.0 | none yet; the text is ready for the owner to publish |
 | [`v2.4.0`](v2.4.0.md) | annotated | 2.4.0 | none yet; the text is ready for the owner to publish |
 | [`v2.3.0`](v2.3.0.md) | annotated | 2.3.0 | none yet; the text is ready for the owner to publish |
-| [`v2.2.0`](v2.2.0.md) | lightweight | 2.2.0 | published 2026-10-30, latest |
+| [`v2.2.0`](v2.2.0.md) | lightweight | 2.2.0 | published 2026-10-30; latest until later Releases were published |
 | [`v2.1.0`](v2.1.0.md) | annotated | 2.1.0 | published 2026-10-30 |
 | [`v2.0.0`](v2.0.0.md) | annotated | 2.0.0 | published 2026-10-30 |
 | [`v1.9.0`](v1.9.0.md) | annotated | 1.9.0 | none |
