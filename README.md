@@ -22,6 +22,8 @@ Where the five-repository circuit stood on 2026-11-06 (what was checked, what it
 still open; older than this README and not refreshed): [docs/STATUS.md](docs/STATUS.md). Which three repositories were released from the circuit, why, and what
 remains to be done: [docs/RELEASED_SEATS.md](docs/RELEASED_SEATS.md).
 
+Contents: [Role Within ≡TACK](#role-within-tack) | [The interoperability foundation](#the-interoperability-foundation-read-this-first) | [What CNS is for](#what-cns-is-for) | [The rule](#the-rule) | [What is here](#what-is-here) | [Required gate rosters](#required-gate-rosters) | [The stack manifest](#the-stack-manifest) | [Consuming it](#consuming-it) | [Anthropic model-provider adapter](#anthropic-model-provider-adapter) | [Versioning](#versioning) | [Where the six spine repositories stand](#where-the-six-spine-repositories-stand) | [What works](#what-works) | [What does not work, or is not proven](#what-does-not-work-or-is-not-proven) | [What broke and how it was fixed](#what-broke-and-how-it-was-fixed) | [Ceilings code cannot fix](#ceilings-code-cannot-fix) | [Name disagreements](#name-disagreements) | [License](#license)
+
 ## Role Within ≡TACK
 
 - **What it is.** The shared vocabulary: one package of shapes (gate, verdict, row, run record, digest) that other ≡TACK repositories import so they can read each other's verdicts.
