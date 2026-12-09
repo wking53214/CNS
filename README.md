@@ -12,8 +12,8 @@
 > the earlier `v4.0.0` pins, which were all moved on 2026-11-20. ZTS also pins `v3.0.0` in its `cns-3` workflow job on purpose, to hold the
 > dock's acceptance of major 3. No direct pin: STACK-Kernel and p3-2-governance-research. Not read: composition-engine, WATCHER and
 > synapsis (not cloneable from here), and Ecology, which was retired and deleted on 2026-11-13. This list is a snapshot from the
-> checker's output, not a ledger; rerun the checker for the current state. GitHub Releases exist for `v2.2.0` (latest), `v2.1.0`,
-> `v2.0.0` and `v1.5.1`; later tags have their text in `docs/releases/` or the changelog and no Release.
+> checker's output, not a ledger; rerun the checker for the current state. GitHub Releases exist for `v4.3.0` (latest), `v4.0.0`, `v2.2.0`,
+> `v2.1.0`, `v2.0.0` and `v1.5.1` (read from the releases API on 2026-12-09); other tags, `v4.4.0` among them, have their text in `docs/releases/` or the changelog and no Release.
 
 The central nervous system of the library: one package holding
 the contracts every repo joins on.
@@ -871,7 +871,7 @@ repository's own suite with CNS absent, the second with the `cns` extra installe
 
 | Repository | Version | Tag and GitHub Release | CI on main | Tests (no CNS / with CNS) | CNS pin |
 |---|---|---|---|---|---|
-| CNS | 4.4.0, tagged | Tags `v0.1.0` to `v4.4.0`. Releases: `v4.4.0` (latest), `v4.3.0`, `v2.2.0`, `v2.1.0`, `v2.0.0` and `v1.5.1`; `v2.3.0`, `v2.4.0` and `v3.0.0` have their text in `docs/releases/` and no Release. | `ci` and `links` green at `27b0bad` on 2026-11-11; `stack` red (the install file does not resolve until the circuit is re-pinned) | 2150 passed, 0 skipped (measured 2026-11-11 at `27b0bad` in a clean worktree); 2565 passed, 0 skipped at `911f4b0` (measured 2026-12-09) | not applicable |
+| CNS | 4.4.0, tagged | Tags `v0.1.0` to `v4.4.0`. Releases: `v4.3.0` (latest), `v4.0.0`, `v2.2.0`, `v2.1.0`, `v2.0.0` and `v1.5.1` (read from the releases API on 2026-12-09; `v4.4.0` has no Release); `v2.3.0`, `v2.4.0` and `v3.0.0` have their text in `docs/releases/` and no Release. | `ci` and `links` green at `27b0bad` on 2026-11-11; `stack` red (the install file does not resolve until the circuit is re-pinned) | 2150 passed, 0 skipped (measured 2026-11-11 at `27b0bad` in a clean worktree); 2565 passed, 0 skipped at `911f4b0` (measured 2026-12-09) | not applicable |
 | HERALD | 0.3.0 | none | green | 436 / 464 | the tag `v2.3.0` |
 | TIE | 0.1.0 | none | green | 61 and 1 skipped / 182 | the tag `v2.3.0` |
 | Conservation_Kernel | 0.3.0 | none | green | 177 and 2 skipped / 320 | the tag `v2.3.0` |
