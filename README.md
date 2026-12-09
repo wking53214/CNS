@@ -1,7 +1,7 @@
 # cns
 
 > **Status, checked 2026-11-12 at `main` `038eae6`.** The current release is `v4.4.0` (tag at `3c33217`, recorded in
-> `contracts/cns-releases.json` on 2026-11-30); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (`ruff`, `mypy` and
+> `contracts/cns-releases.json` on 2026-11-30); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (at `911f4b0`, EXECUTED 2026-12-09, Python 3.13, clean virtual environment with the `dev` extra: 2565 passed, none skipped) (`ruff`, `mypy` and
 > `release --check` were not re-run). `chains/spine_run.py` 164 of 164 and `chains/evidence_spine.py` 56 results, 3 of
 > them recorded GAPs, exit 0, both against the floating `main` of the sibling repositories; for beta and delta that is
 > newer than the commits `contracts/spine-manifest.json` names, and the `spine-pinned` job is the run at those commits.
@@ -34,7 +34,7 @@ remains to be done: [docs/RELEASED_SEATS.md](docs/RELEASED_SEATS.md).
 - **Verified versus declared.** Verified by tests: shapes, digest, composition rules (below). A connector existing in another repository does not mean that repository's application uses it (see "CNS connection").
 - **Failure behavior.** Shapes refuse bad input with an error (for example `subject_digest` refuses subclasses of builtin types). A skipped test fails the run (`conftest.py`).
 
-EXECUTED 2026-11-15 at `5ad55ce`: `python3 -m pytest -q` in a clean checkout, 2303 passed, no skips. The status block above is dated 2026-11-12 and was not rewritten here; its repository pin counts and test figure (2170) are older than this run. `ruff`, `mypy` and `release --check` were not run. Re-run 2026-11-17 at `6e713e5` (version 4.1.0), same command: 2298 passed, no skips. License: Apache-2.0 (`LICENSE`).
+EXECUTED 2026-11-15 at `5ad55ce`: `python3 -m pytest -q` in a clean checkout, 2303 passed, no skips. The status block above is dated 2026-11-12 and was not rewritten here; its repository pin counts and test figure (2170) are older than this run. `ruff`, `mypy` and `release --check` were not run. Re-run 2026-11-17 at `6e713e5` (version 4.1.0), same command: 2298 passed, no skips. At `911f4b0` on 2026-12-09 the same command gave 2565 passed, no skips. License: Apache-2.0 (`LICENSE`).
 
 ## The interoperability foundation (read this first)
 
@@ -871,7 +871,7 @@ repository's own suite with CNS absent, the second with the `cns` extra installe
 
 | Repository | Version | Tag and GitHub Release | CI on main | Tests (no CNS / with CNS) | CNS pin |
 |---|---|---|---|---|---|
-| CNS | 4.4.0, tagged | Tags `v0.1.0` to `v4.4.0`. Releases: `v4.4.0` (latest), `v4.3.0`, `v2.2.0`, `v2.1.0`, `v2.0.0` and `v1.5.1`; `v2.3.0`, `v2.4.0` and `v3.0.0` have their text in `docs/releases/` and no Release. | `ci` and `links` green at `27b0bad` on 2026-11-11; `stack` red (the install file does not resolve until the circuit is re-pinned) | 2150 passed, 0 skipped (measured 2026-11-11 at `27b0bad` in a clean worktree) | not applicable |
+| CNS | 4.4.0, tagged | Tags `v0.1.0` to `v4.4.0`. Releases: `v4.4.0` (latest), `v4.3.0`, `v2.2.0`, `v2.1.0`, `v2.0.0` and `v1.5.1`; `v2.3.0`, `v2.4.0` and `v3.0.0` have their text in `docs/releases/` and no Release. | `ci` and `links` green at `27b0bad` on 2026-11-11; `stack` red (the install file does not resolve until the circuit is re-pinned) | 2150 passed, 0 skipped (measured 2026-11-11 at `27b0bad` in a clean worktree); 2565 passed, 0 skipped at `911f4b0` (measured 2026-12-09) | not applicable |
 | HERALD | 0.3.0 | none | green | 436 / 464 | the tag `v2.3.0` |
 | TIE | 0.1.0 | none | green | 61 and 1 skipped / 182 | the tag `v2.3.0` |
 | Conservation_Kernel | 0.3.0 | none | green | 177 and 2 skipped / 320 | the tag `v2.3.0` |
