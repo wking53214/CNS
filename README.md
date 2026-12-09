@@ -478,6 +478,8 @@ must. Revisit this entry when a second repository reads the summary.
 | `cns.inspection` | `InspectionResult`, `InspectionFinding`, `InspectionStage`, `InspectionState` | new in 4.3.0; what an inspector reports about one exact text: who inspected, at which stage (`before_cleaning` or `final_text`), whether it looked (`not_inspected` or `inspected`), and what it found. Findings only: no verdict, signature or authority. Reading, fingerprinting and checking a result against text are in `cns_composition.inspection_result`; the answer key is `contracts/inspection-vectors.json` |
 | `cns.finding` | `Finding` | new in 1.8.0; one defect Ghost Tools reported, as Warden, the Drafter and the Finisher read it |
 | `cns.stack` | `StackPin`, `StackManifest` | new in 1.5.0; which checkouts belong together, the join key the governance circuit (Warden) reads |
+| `cns.gate` | `GatePosition`, `GateOutcome`, `RetryKind`, `GateResult`, `Gate` (Protocol), `GateChain`, `resolve`, `subject_digest`, `unbound`, `DigestRef` | the ordered two-ended decision contract (an origin condition before execution, an outcome condition on the result); see `cns/gate.py` |
+| `cns.authority` | `AuthorityKind` | what a statement rests on, so a person's judgement is never confused with a machine's; the vocabulary HERALD and TIE already use, as one shape (see `cns/authority.py`) |
 
 2.1.0 adds three optional fields and nothing else. `cns.seat.Evidence.ghost_severity` maps a finding id to the
 scanner's own severity word (Ghost: critical, major, minor, informational), so a judge can tell a new minor finding
