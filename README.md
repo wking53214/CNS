@@ -3,7 +3,9 @@
 > **Status, checked 2026-11-12 at `main` `038eae6`.** The current release is `v4.4.0` (tag at `3c33217`, recorded in
 > `contracts/cns-releases.json` on 2026-11-30); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (Python 3.13: as of 2026-12-10, 2565 passed, none skipped, run in CI job `test (py3.13)` of the `ci` workflow, run 48410133353 at `ebfa813` on 2026-12-09, success, and re-run here on 2026-12-10 at `ebfa813` in a clean virtual environment with the `dev` extra; the same 2565 were run by hand at `911f4b0` on 2026-12-09) (`ruff`, `mypy` and
 > `release --check` were not re-run). `chains/spine_run.py` 164 of 164 and `chains/evidence_spine.py` 56 results, 3 of
-> them recorded GAPs, exit 0, both against the floating `main` of the sibling repositories; for beta and delta that is
+> them recorded GAPs, exit 0, both against the floating `main` of the sibling repositories (those were the counts at `038eae6`; as of 2026-12-09
+> the `chains` job of the `chains` workflow, run 48386342936 at `911f4b0`, success, ran `spine_run.py` with 203 `ok` lines and `evidence_spine.py` with 63 `ok` lines, 3 of them GAPs,
+> and both were re-run here on 2026-12-10 with the sibling repositories cloned together at their floating `main` (SIGNET and HERALD at the commits the workflow pins): exit 0, 203 and 63, 3 GAPs; the counts are `ok` lines counted from the output, the runners print no total); for beta and delta that is
 > newer than the commits `contracts/spine-manifest.json` names, and the `spine-pinned` job is the run at those commits.
 > `pip install -r contracts/install-stack.txt` resolves in a clean virtual environment. **Pins, checked 2026-11-20:** the move to
 > 3.0.0 is finished and the library has gone past it. `python -m cns_composition.cns_versions` over fresh checkouts of the 36
@@ -332,7 +334,7 @@ Recorded limits, none of them hidden, each one a scenario marked GAP or stated h
    storage the checkpoint came from, and the trust list the keys came from. A checkpoint beside the ledger file it protects,
    or a trust list from the producer, agrees with whatever the producer wrote.
 
-The `chains` workflow runs 203 scenarios (counted from the runner): seven lenient, and 196 more (the strict ones, the oracle and
+The `chains` workflow runs 203 scenarios (counted from the runner; as of 2026-12-09 the `chains` job, run 48386342936, success, printed 203 `ok` lines for `spine_run.py`, and a local run on 2026-12-10 printed 203): seven lenient, and 196 more (the strict ones, the oracle and
 the manifest checks held to account with real objects, the signed receipts, the durable store, the verify command and the
 domain packs). Of the
 203 in all, 50 are checks that hold, 140 are attacks (58 problems, 82 refusals)
