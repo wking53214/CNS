@@ -14,6 +14,11 @@ the owner on GitHub; these files do not do it.
 
 | tag | type | package | GitHub Release |
 |---|---|---|---|
+| `v4.4.0` | lightweight | 4.4.0 | none; no file here, the text is the `[4.4.0]` entry of `CHANGELOG.md` |
+| `v4.3.0` | lightweight | 4.3.0 | published 2026-11-29, latest; no file here, the text is the `[4.3.0]` entry of `CHANGELOG.md` |
+| `v4.2.0` | annotated | 4.2.0 | none; no file here, the text is the `[4.2.0]` entry of `CHANGELOG.md` |
+| `v4.1.0` | annotated | 4.1.0 | none; no file here, the text is the `[4.1.0]` entry of `CHANGELOG.md` |
+| `v4.0.0` | lightweight | 4.0.0 | published 2026-11-12; no file here, the text is the `[4.0.0]` entry of `CHANGELOG.md` |
 | [`v3.0.0`](v3.0.0.md) | annotated | 3.0.0 | none yet; the text is ready for the owner to publish |
 | [`v2.4.0`](v2.4.0.md) | annotated | 2.4.0 | none yet; the text is ready for the owner to publish |
 | [`v2.3.0`](v2.3.0.md) | annotated | 2.3.0 | none yet; the text is ready for the owner to publish |
