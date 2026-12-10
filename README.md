@@ -200,8 +200,10 @@ HERALD's signed export itself. None of the five repositories ships the step from
 kernel root to a gateway artifact. The script writes those steps itself and says so in its header. The three middle
 hand-offs (TIE evidence into a kernel root, a kernel root into the gateway's artifact, the document into CCC's attempt)
 are also shipped as library functions in the [Spine](https://github.com/wking53214/Spine) repository (`spine.evidence`,
-`spine.door`, `spine.ccc`). Spine passes its own 41 tests at its pinned versions and has no running service (EXECUTED
-2026-11-19 at Spine `7717f12`); it pins this repository at `64c68b5`, 36 commits behind main.
+`spine.door`, `spine.ccc`). Spine has no running service. Spine passes its own 43 tests at its pinned versions (as of 2026-12-10, run in
+Spine's CI job `pytest (3.11)` and `pytest (3.12)` of its `tests` workflow, run 48410667373 at `9f1e6a1` on 2026-12-09, success, 43 passed, and re-run here on
+2026-12-10 on Python 3.13 at `9f1e6a1`: 43 passed; the earlier figure was 41 tests at Spine `7717f12`, EXECUTED 2026-11-19). It pins this repository at
+`v4.4.0` (the tag at `3c33217`), as its `pyproject.toml` lists at `9f1e6a1` (read 2026-12-10); the earlier pin was `64c68b5`, 36 commits behind main then.
 
 Each of the five is tested alone and binds its own verdict to what it judged. What no single suite can see is the
 seams: whether the document that reaches the last door is the one HERALD read, and whether a verdict at one hop says
