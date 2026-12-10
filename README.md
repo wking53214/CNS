@@ -1,7 +1,7 @@
 # cns
 
 > **Status, checked 2026-11-12 at `main` `038eae6`.** The current release is `v4.4.0` (tag at `3c33217`, recorded in
-> `contracts/cns-releases.json` on 2026-11-30); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (at `911f4b0`, EXECUTED 2026-12-09, Python 3.13, clean virtual environment with the `dev` extra: 2565 passed, none skipped) (`ruff`, `mypy` and
+> `contracts/cns-releases.json` on 2026-11-30); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (Python 3.13: as of 2026-12-10, 2565 passed, none skipped, run in CI job `test (py3.13)` of the `ci` workflow, run 48410133353 at `ebfa813` on 2026-12-09, success, and re-run here on 2026-12-10 at `ebfa813` in a clean virtual environment with the `dev` extra; the same 2565 were run by hand at `911f4b0` on 2026-12-09) (`ruff`, `mypy` and
 > `release --check` were not re-run). `chains/spine_run.py` 164 of 164 and `chains/evidence_spine.py` 56 results, 3 of
 > them recorded GAPs, exit 0, both against the floating `main` of the sibling repositories; for beta and delta that is
 > newer than the commits `contracts/spine-manifest.json` names, and the `spine-pinned` job is the run at those commits.
