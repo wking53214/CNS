@@ -624,6 +624,16 @@ approval. Add `require_evidence_guard=True` and a kernel whose registry takes ev
 from any caller gets none either. A caller who builds an unguarded kernel and calls it directly is
 still not stopped.
 
+A decision's proof is an HMAC under a key that never leaves the process, so another process cannot check it.
+`cns_composition.decision_receipt.build_receipt(decision, sign, key_id, receipt_life_s=...)` is how a decision crosses that
+line: for a decision this process issued, that is allowed, has an expiry and was not made for a context, it writes a
+193-byte statement (CNS decided this root about this subject, between these two times) and has the caller's `sign` function
+sign it. STACK-Kernel's issuer (`CnsReceiptVerifier`) checks the receipt before it signs a capability. CNS holds no key and
+imports no crypto library for this: the signer, its key (a different one from the issuer's) and its custody are the
+deployer's. A receipt is evidence that CNS decided, not permission to act; CNS is still not an authority.
+`contracts/decision-receipt-vectors.json` holds both sides to the same bytes. Not supported yet: decisions made for a context
+(the issuer's root recompute has no context entry), and any rotation or revocation of the receipt key.
+
 ## The stack manifest
 
 `cns.stack` is the contract for a claim no single repository can make
