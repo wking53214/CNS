@@ -15,6 +15,12 @@ different code. This file on `main` says what is true now, and so does the GitHu
 one; the text for every tag is kept in `docs/releases/`. A heading's date is the day the tag was made; where the tagged commit is older, the
 entry says so.
 
+## [4.5.1] - unreleased
+
+Decision receipts and the pin tools. Not yet tagged. It contains the entries under [Unreleased].
+
+- Step 1 (version): 4.5.1. The tag `v4.5.0` was created on 2026-12-17 at `fc4ef86`, a tree that declares 4.4.0, so `python -m cns_composition.release --record v4.5.0` refuses it ("a tag's text is v plus the version it points at"; EXECUTED 2026-12-17). By the owner's decision of 2026-12-17 that tag stays where it is and is not a release: it has no row in `contracts/cns-releases.json` and nothing should pin it. 4.5.1 is the release after 4.4.0. No shape changed: `cns/` differs from `v4.4.0` only in `__version__`. Test data edited for this step: the `version` line of `tests/public_shape.json`.
+
 ## [4.4.0] - 2026-11-30
 
 The claim test: the evidence can carry the result of a test the claimant named. Tagged `v4.4.0` at `3c33217`. It contains 4.3.0 (tagged `v4.3.0`) and the entries under [Unreleased].
