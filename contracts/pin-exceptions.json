@@ -5,6 +5,7 @@
     {"repo": "ZTS", "file": ".github/workflows/tests.yml", "why": "the job installs CNS 3.0.0 over the pinned release on purpose, to hold the dock's acceptance of major 3 (the workflow comment says so)"},
     {"repo": "BURNISH", "file": "tests/planted/", "why": "planted wrong pins: the answer key the BURNISH git-pin check must catch"},
     {"repo": "BURNISH", "file": "tests/test_provenance.py", "why": "a test input that holds an old pin to check how it is read"},
+    {"repo": "ZTS", "file": "tests/test_readme_drift.py", "why": "a test input that writes a fake pin (v9.9.9) into a temporary pyproject to check how the README drift guard reads pins"},
     {"repo": "CNS", "file": "cns_composition/tests/fixtures/", "why": "the spine pyproject fixtures are frozen at the v2.3.0 text they were measured on"},
     {"repo": "CNS", "file": "chains/spine_run.py", "why": "writes the v2.3.0 pyproject text the spine run was recorded against"}
   ]
