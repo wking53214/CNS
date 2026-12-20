@@ -1,7 +1,7 @@
 # cns
 
-> **Status, checked 2026-11-12 at `main` `038eae6`.** The current release is `v4.4.0` (tag at `3c33217`, recorded in
-> `contracts/cns-releases.json` on 2026-11-30); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (Python 3.13: as of 2026-12-10, 2565 passed, none skipped, run in CI job `test (py3.13)` of the `ci` workflow, run 48410133353 at `ebfa813` on 2026-12-09, success, and re-run here on 2026-12-10 at `ebfa813` in a clean virtual environment with the `dev` extra; the same 2565 were run by hand at `911f4b0` on 2026-12-09) (`ruff`, `mypy` and
+> **Status, checked 2026-11-12 at `main` `038eae6`.** The current release is `v4.5.1` (tag at `37e336a`, recorded in
+> `contracts/cns-releases.json` on 2026-12-20); the figures below were taken at `038eae6`, before the `v4.1.0` tag. Run here in a clean checkout: 2170 tests passed, none skipped (Python 3.13: as of 2026-12-10, 2565 passed, none skipped, run in CI job `test (py3.13)` of the `ci` workflow, run 48410133353 at `ebfa813` on 2026-12-09, success, and re-run here on 2026-12-10 at `ebfa813` in a clean virtual environment with the `dev` extra; the same 2565 were run by hand at `911f4b0` on 2026-12-09) (`ruff`, `mypy` and
 > `release --check` were not re-run). `chains/spine_run.py` 164 of 164 and `chains/evidence_spine.py` 56 results, 3 of
 > them recorded GAPs, exit 0, both against the floating `main` of the sibling repositories (those were the counts at `038eae6`; as of 2026-12-09
 > the `chains` job of the `chains` workflow, run 48386342936 at `911f4b0`, success, ran `spine_run.py` with 203 `ok` lines and `evidence_spine.py` with 63 `ok` lines, 3 of them GAPs,
@@ -718,14 +718,14 @@ Pin a tag, the way sentinel_os already pins Conservation_Kernel. In a requiremen
 `pyproject.toml` dependency list the line is:
 
 ```
-cns @ git+https://github.com/wking53214/CNS.git@v4.4.0
+cns @ git+https://github.com/wking53214/CNS.git@v4.5.1
 ```
 
 and to put it in an environment by hand:
 
 ```
 python3 -m venv .venv
-.venv/bin/pip install "cns @ git+https://github.com/wking53214/CNS.git@v4.4.0"
+.venv/bin/pip install "cns @ git+https://github.com/wking53214/CNS.git@v4.5.1"
 ```
 
 Then `from cns.graph import Node, Edge, Graph` and delete the vendored
@@ -749,9 +749,9 @@ Released tags: `v0.1.0` (graph only), `v0.2.0` (adds caller, governance,
 perception), `v1.0.0`, `v1.4.0` (adds `cns.gate`; the composition layer
 moved out of the package to `cns_composition`), `v1.5.0` (adds `cns.stack`
 and the circuit's manifest in `contracts/`), `v1.5.1` (an oddity: it points at a commit older than `v1.5.0` whose
-package says 1.4.0, so pinning it installs 1.4.0; it is left where it is and recorded so, see `CHANGELOG.md`), `v1.6.0` (adds `cns.run`, the run record contract), `v1.7.0` (adds the seat contract: `cns.seat`, `cns.defect`, `cns.epistemic`, `cns.suite`), `v1.8.0` (adds `cns.attack` and `cns.finding`, the SWIZZLE attack row and the Ghost finding row), `v1.9.0` (adds `cns.assay`, the ASSAY answer-key summary row), `v2.0.0` (the breaking `StackPin` change and the run-record additions; see `CHANGELOG.md`), `v2.1.0` (the three optional fields `Evidence.ghost_severity`, `RunRecord.claim` and `RunRecord.evidence`), `v2.2.0` (the decision guard: `DecisionGuard`, `same_subject`, `Decision.subject` and the issuance proof; see `CHANGELOG.md`). `v2.3.0` (the evidence spine's fifth hop, CCC's write permission and the evidence guard, `SuperGate` binding and decision expiry; see `CHANGELOG.md`). `v2.4.0` (the strict decision-spine check, roster and context pins on `DecisionGuard`, `consumers.drift(expect=)`, and the `resolve` and `subject_digest` refusals; see `CHANGELOG.md`). `v3.0.0` (`subject_digest` refuses subclasses of `str`, `int`, `float`, `dict`, `list` and `tuple`, and the decision-spine check is hardened; see `CHANGELOG.md`). `v4.0.0` (the decision-spine capability build and its reviews, a major version because `subject_digest` now refuses input it used to digest; see `CHANGELOG.md`). `v4.1.0` (the keyword-only `source` on the CCC record gate and the admission functions, so a source other than the Triad can be admitted; see `CHANGELOG.md`). `v4.2.0` (the optional `Evidence.edit_sources`, where each listed edit came from; see `CHANGELOG.md`). `v4.3.0` (the inspection result contract: `cns.inspection` and `cns_composition.inspection_result`; see `CHANGELOG.md`). A raw commit SHA still
-works, but a tag says which contract you are joining on. The newest tag, `v4.4.0`, is the release a consumer pins; what 4.4.0 adds is in
-the `[4.4.0]` entry of `CHANGELOG.md`, what 4.3.0 adds is in the `[4.3.0]` entry, what 4.2.0 adds is in the `[4.2.0]` entry, what 4.1.0 adds is in the `[4.1.0]` entry, what 4.0.0 adds is in the `[4.0.0]` entry, what 3.0.0 adds is in `CHANGELOG.md`, and
+package says 1.4.0, so pinning it installs 1.4.0; it is left where it is and recorded so, see `CHANGELOG.md`), `v1.6.0` (adds `cns.run`, the run record contract), `v1.7.0` (adds the seat contract: `cns.seat`, `cns.defect`, `cns.epistemic`, `cns.suite`), `v1.8.0` (adds `cns.attack` and `cns.finding`, the SWIZZLE attack row and the Ghost finding row), `v1.9.0` (adds `cns.assay`, the ASSAY answer-key summary row), `v2.0.0` (the breaking `StackPin` change and the run-record additions; see `CHANGELOG.md`), `v2.1.0` (the three optional fields `Evidence.ghost_severity`, `RunRecord.claim` and `RunRecord.evidence`), `v2.2.0` (the decision guard: `DecisionGuard`, `same_subject`, `Decision.subject` and the issuance proof; see `CHANGELOG.md`). `v2.3.0` (the evidence spine's fifth hop, CCC's write permission and the evidence guard, `SuperGate` binding and decision expiry; see `CHANGELOG.md`). `v2.4.0` (the strict decision-spine check, roster and context pins on `DecisionGuard`, `consumers.drift(expect=)`, and the `resolve` and `subject_digest` refusals; see `CHANGELOG.md`). `v3.0.0` (`subject_digest` refuses subclasses of `str`, `int`, `float`, `dict`, `list` and `tuple`, and the decision-spine check is hardened; see `CHANGELOG.md`). `v4.0.0` (the decision-spine capability build and its reviews, a major version because `subject_digest` now refuses input it used to digest; see `CHANGELOG.md`). `v4.1.0` (the keyword-only `source` on the CCC record gate and the admission functions, so a source other than the Triad can be admitted; see `CHANGELOG.md`). `v4.2.0` (the optional `Evidence.edit_sources`, where each listed edit came from; see `CHANGELOG.md`). `v4.3.0` (the inspection result contract: `cns.inspection` and `cns_composition.inspection_result`; see `CHANGELOG.md`). `v4.5.1` (decision receipts, `cns_composition.decision_receipt`, and the pin tools, with no change to the shapes in `cns`; see `CHANGELOG.md`). A raw commit SHA still
+works, but a tag says which contract you are joining on. The newest tag, `v4.5.1`, is the release a consumer pins; what 4.5.1 adds is in
+the `[4.5.1]` entry of `CHANGELOG.md`, what 4.4.0 adds is in the `[4.4.0]` entry, what 4.3.0 adds is in the `[4.3.0]` entry, what 4.2.0 adds is in the `[4.2.0]` entry, what 4.1.0 adds is in the `[4.1.0]` entry, what 4.0.0 adds is in the `[4.0.0]` entry, what 3.0.0 adds is in `CHANGELOG.md`, and
 `docs/migrations/2.0.0.md` says what each consumer does about 2.0.0.
 
 Which scripts need sibling repositories (checked 2026-12-09 by importing each script in a clean copy of this repository with only `cns` installed): `chains/spine_run.py`, `chains/make_package.py` and `chains/store_worker.py` stop at `ModuleNotFoundError: alpha`; `chains/evidence_spine.py` and `chains/uai_to_ccc.py` at `ccc`; `chains/ecology_answer.py` at `dit`; `chains/full_chain.py` at `dgk`; `chains/verify_package.py` at `delta`. The `cns` and `cns_composition` packages and their tests need no sibling. Who pins which release is in [docs/CNS_PINS.md](docs/CNS_PINS.md), a dated audit, and `contracts/cns-links.json`, the ledger of links; rerun `python -m cns_composition.cns_versions` for the current state.
@@ -896,13 +896,13 @@ checker to trust these annotations, so it is asserted rather than assumed.
 ## Where the six spine repositories stand
 
 HERALD, TIE, Conservation_Kernel, Governance_Gateway, CCC and this repository. The CNS pins were read from each
-repository's `main` on 2026-11-11. This section is a snapshot of that date and is not current: the release is now `v4.4.0`, and the status block at the top of this file records that every repository it lists had moved to `v4.1.0` by 2026-11-20. The test counts and CI results of the five consumers are from 2026-10-30 and have
+repository's `main` on 2026-11-11. This section is a snapshot of that date and is not current: the release is now `v4.5.1`, and the status block at the top of this file records that every repository it lists had moved to `v4.1.0` by 2026-11-20. The test counts and CI results of the five consumers are from 2026-10-30 and have
 not been re-measured since; CNS's own row was measured on 2026-11-11. For the consumers the first count is the
 repository's own suite with CNS absent, the second with the `cns` extra installed.
 
 | Repository | Version | Tag and GitHub Release | CI on main | Tests (no CNS / with CNS) | CNS pin |
 |---|---|---|---|---|---|
-| CNS | 4.4.0, tagged | Tags `v0.1.0` to `v4.4.0`. Releases: `v4.3.0` (latest), `v4.0.0`, `v2.2.0`, `v2.1.0`, `v2.0.0` and `v1.5.1` (read from the releases API on 2026-12-09; `v4.4.0` has no Release); `v2.3.0`, `v2.4.0` and `v3.0.0` have their text in `docs/releases/` and no Release. | `ci` and `links` green at `27b0bad` on 2026-11-11; `stack` red then (the install file does not resolve until the circuit is re-pinned); `stack` green at `ebfa813` on 2026-12-09 (run 48410133566) | 2150 passed, 0 skipped (measured 2026-11-11 at `27b0bad` in a clean worktree); 2565 passed, 0 skipped at `911f4b0` (measured 2026-12-09) | not applicable |
+| CNS | 4.5.1, tagged | Tags `v0.1.0` to `v4.5.1`. Releases: `v4.3.0` (latest), `v4.0.0`, `v2.2.0`, `v2.1.0`, `v2.0.0` and `v1.5.1` (read from the releases API on 2026-12-09; `v4.4.0` has no Release); `v2.3.0`, `v2.4.0` and `v3.0.0` have their text in `docs/releases/` and no Release. | `ci` and `links` green at `27b0bad` on 2026-11-11; `stack` red then (the install file does not resolve until the circuit is re-pinned); `stack` green at `ebfa813` on 2026-12-09 (run 48410133566) | 2150 passed, 0 skipped (measured 2026-11-11 at `27b0bad` in a clean worktree); 2565 passed, 0 skipped at `911f4b0` (measured 2026-12-09) | not applicable |
 | HERALD | 0.3.0 | none | green | 436 / 464 | the tag `v2.3.0` |
 | TIE | 0.1.0 | none | green | 61 and 1 skipped / 182 | the tag `v2.3.0` |
 | Conservation_Kernel | 0.3.0 | none | green | 177 and 2 skipped / 320 | the tag `v2.3.0` |
