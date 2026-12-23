@@ -138,7 +138,7 @@ jobs:
           path: stack/SIGNET
           # Pinned to an exact commit, the keyholder the `signet:` scenarios start as its own process. Moving it is
           # an explicit act: update this ref in both jobs together, after re-running the chains on the new commit.
-          ref: 5ccad9c9d4c7240a546d07c5dce3cc30a9ea3d86
+          ref: 6c59ff6712e30560b8fdbb8c20846ee9f8539732
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -348,7 +348,7 @@ jobs:
           path: stack/SIGNET
           # Pinned to an exact commit, the keyholder the `signet:` scenarios start as its own process. Moving it is
           # an explicit act: update this ref in both jobs together, after re-running the chains on the new commit.
-          ref: 5ccad9c9d4c7240a546d07c5dce3cc30a9ea3d86
+          ref: 6c59ff6712e30560b8fdbb8c20846ee9f8539732
           persist-credentials: false
       - name: Every pin and every checkout is the manifest's
         working-directory: hub
