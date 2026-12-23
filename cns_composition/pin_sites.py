@@ -296,6 +296,7 @@ def apply(stack: Path, table: cns_versions.Table, sites: Sequence[Site]) -> List
     Prose in a doc is a worklist and is not touched. Returns what changed, one line each."""
     cur = table.current
     old_commit = {r.ref: r.commit for r in table.releases}
+    old_ref = {r.commit: r.ref for r in table.releases}
     changed: List[str] = []
     todo: Dict[tuple, List[Site]] = {}
     #: the release each repository's own pin is at: a bare tag is moved only when it names that release, so a Warden
@@ -312,7 +313,10 @@ def apply(stack: Path, table: cns_versions.Table, sites: Sequence[Site]) -> List
         lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
         for s in group:
             before = lines[s.line - 1]
-            if s.kind == "cns-pin":
+            if s.kind == "cns-pin" and s.value in old_ref:
+                # pinned by the release's commit, not its tag: it stays a commit pin, and the comment's tag moves too
+                after = before.replace(s.value, cur.commit).replace(f"# {old_ref[s.value]} =", f"# {cur.ref} =")
+            elif s.kind == "cns-pin":
                 after = before.replace(f"@{s.value}", f"@{cur.ref}").replace(f"# {s.value} =", f"# {cur.ref} =")
                 if after == before:
                     # not an `@ref` pin: `cns==4.3.0`, an archive or tree link, or a checkout's `ref:` line
@@ -322,7 +326,7 @@ def apply(stack: Path, table: cns_versions.Table, sites: Sequence[Site]) -> List
                 continue
             else:
                 after = re.sub(rf"(?<![\w.]){re.escape(s.value)}(?!\w)", cur.ref, before)
-            if old_commit.get(s.value, "-") in after:
+            if s.value in old_commit and old_commit[s.value] in after:
                 after = after.replace(old_commit[s.value], cur.commit)
             if after != before:
                 lines[s.line - 1] = after
