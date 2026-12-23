@@ -37,6 +37,7 @@ The inspection result: the row an inspector hands back, and what is done with on
 
 ## [Unreleased]
 
+- Step 4 (the merged heads): the same three files name the merge commits of the v4.5.1 pull requests (SWIZZLE 4588abb, ASSAY 853567e, JUDGE 89b6d6a, DRAFTER bc06ed0, BURNISH 3b2e35a, WATCHER_MCU 84b836d), written by `python -m cns_composition.repin --converge`. The code at each is what step 3 named.
 - Step 3 (the circuit on v4.5.1): `contracts/warden-stack.json`, `contracts/install-stack.txt` and `contracts/released-seats.json` name the commits that pin CNS v4.5.1, written by `python -m cns_composition.repin --converge` (ghost_tools 2a550dd and WARDEN 2911c47 among them).
 - Step 2 (the spine on v4.5.1): `contracts/spine-manifest.json` names the four commits that pin CNS v4.5.1 (alpha ad5bd37, zeta ba6cf8b, beta e98d156, delta a9dd39b), and both chains jobs check out SIGNET at 6c59ff6, which pins the same spine commits.
 - Step 1 (pin tool, a commit pin): `pin_sites.apply` moves a CNS pin that is written as the release's commit (UAI-2 writes it so) and keeps it a commit pin. Before, it wrote the tag over the commit, and stopped with a KeyError when the line held a hyphen, so no later repository was moved. The test failed first.
