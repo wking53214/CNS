@@ -135,6 +135,22 @@ def test_apply_moves_live_behind_pins_and_leaves_history_prose_and_current_alone
     assert ps.stale(ps.scan(s, t, W_NEW)) == []
 
 
+def test_apply_moves_a_pin_written_as_a_commit(tmp_path):
+    """A repository may pin CNS by the commit a release points at, with the tag in the comment. It stays a commit pin.
+    `apply` used to write the tag over the commit and leave the comment behind, and a hyphen anywhere on the line (the
+    name in `B`) stopped it with a KeyError, so nothing after that repository was moved."""
+    s = stack_of(tmp_path)
+    put(s, "A", "pyproject.toml", f'"cns @ {URL}@{C["v4.3.0"]}",  # v4.3.0 = {C["v4.3.0"]}\n')
+    put(s, "B", "pyproject.toml", f'my-extra = ["cns @ {URL}@{C["v4.3.0"]}"]\n')
+    put(s, "D", "pyproject.toml", f'"cns @ {URL}@v4.3.0"\n')
+    t = table(tmp_path)
+    changed = ps.apply(s, t, ps.scan(s, t, W_NEW))
+    assert (s / "A/pyproject.toml").read_text() == f'"cns @ {URL}@{C["v4.4.0"]}",  # v4.4.0 = {C["v4.4.0"]}\n'
+    assert (s / "B/pyproject.toml").read_text() == f'my-extra = ["cns @ {URL}@{C["v4.4.0"]}"]\n'
+    assert (s / "D/pyproject.toml").read_text() == f'"cns @ {URL}@v4.4.0"\n'
+    assert len(changed) == 3 and ps.stale(ps.scan(s, t, W_NEW)) == []
+
+
 def test_main_check_exit_codes_and_markdown(tmp_path, capsys):
     s = stack_of(tmp_path)
     put(s, "A", "pyproject.toml", f'"cns @ {URL}@v4.3.0"\n')
