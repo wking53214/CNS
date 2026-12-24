@@ -3,9 +3,9 @@
   "contract": "1",
   "repos": {
     "ghost_tools": "2a550dd47627b84211b68e6b80f895d485361a7a",
-    "SWIZZLE": "4588abb13da94c91e816669ee831c86460515e66",
-    "ASSAY": "853567e7149de6c9e2d22e9293253feccf2133ef",
-    "JUDGE": "89b6d6a35c0c9327104b3bc4609616757256cb9f",
-    "WARDEN": "2911c4719c6559ef341c0613d1abdbcda4d88494"
+    "SWIZZLE": "9f49b04b40e6f934caf82f5e3b40604e9c363730",
+    "ASSAY": "a8dfdf66d6d699d5259812e26f673d4900a118a1",
+    "JUDGE": "54a7e686d2b258b3388d5cae75a43ea11177810a",
+    "WARDEN": "1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5"
   }
 }
