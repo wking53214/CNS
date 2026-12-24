@@ -15,4 +15,4 @@ ghost-tools @ git+https://github.com/wking53214/ghost_tools@2a550dd47627b84211b6
 swizzle @ git+https://github.com/wking53214/SWIZZLE.git@9f49b04b40e6f934caf82f5e3b40604e9c363730  # 0.8.13
 assay @ git+https://github.com/wking53214/ASSAY.git@a8dfdf66d6d699d5259812e26f673d4900a118a1  # 0.11.10
 warden @ git+https://github.com/wking53214/Warden.git@1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5  # 1.3.0
-judge @ git+https://github.com/wking53214/JUDGE.git@54a7e686d2b258b3388d5cae75a43ea11177810a  # 0.28.0
+judge @ git+https://github.com/wking53214/JUDGE.git@1841e15c34e0e3752353cbea961bfe281e0d48e5  # 0.29.0
