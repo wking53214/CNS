@@ -12,7 +12,7 @@
 # because pip treats a tag URL and a commit URL as two different sources and refuses to resolve them together.
 cns @ git+https://github.com/wking53214/CNS.git@v4.5.1
 ghost-tools @ git+https://github.com/wking53214/ghost_tools@2a550dd47627b84211b68e6b80f895d485361a7a  # 1.11.0
-swizzle @ git+https://github.com/wking53214/SWIZZLE.git@4588abb13da94c91e816669ee831c86460515e66  # 0.8.13
-assay @ git+https://github.com/wking53214/ASSAY.git@853567e7149de6c9e2d22e9293253feccf2133ef  # 0.11.10
-warden @ git+https://github.com/wking53214/Warden.git@2911c4719c6559ef341c0613d1abdbcda4d88494  # 1.2.0
-judge @ git+https://github.com/wking53214/JUDGE.git@89b6d6a35c0c9327104b3bc4609616757256cb9f  # 0.28.0
+swizzle @ git+https://github.com/wking53214/SWIZZLE.git@9f49b04b40e6f934caf82f5e3b40604e9c363730  # 0.8.13
+assay @ git+https://github.com/wking53214/ASSAY.git@a8dfdf66d6d699d5259812e26f673d4900a118a1  # 0.11.10
+warden @ git+https://github.com/wking53214/Warden.git@1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5  # 1.3.0
+judge @ git+https://github.com/wking53214/JUDGE.git@54a7e686d2b258b3388d5cae75a43ea11177810a  # 0.28.0
