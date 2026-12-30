@@ -72,6 +72,7 @@ The inspection result: the row an inspector hands back, and what is done with on
 ## [Unreleased]
 
 - Step 1 (record v5.0.0): `contracts/cns-releases.json` gains the v5.0.0 row (728eda6) and `current` moves to it; the install file, the spine manifest, the README and `docs/migrations/5.0.0.md` name the tag. The page gains a row for Triad-42.
+- Step 2 (the spine on v5.0.0): `contracts/spine-manifest.json` names the four commits that pin CNS v5.0.0 (alpha 9a62551, zeta 374d3ff, beta d92ca3b, delta d05dfcf), and both chains jobs check out SIGNET at 7942892, which pins the same spine commits.
 - Steps 1 to 5 (the evidence spine chain takes its hand-offs from Spine): `chains/evidence_spine.py` imports the TIE to
   kernel, kernel to gateway and document to CCC steps and five seat readings from Spine, checked out at one exact commit.
   It keeps the TIE intake seat and the weakened kernels. Five tests in `tests/test_chains.py` that read the script's
