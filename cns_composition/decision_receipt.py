@@ -38,14 +38,20 @@ WHAT IT REFUSES, and why
   `CNS:same_subject` but records no agreed subject (the comparison that seat names did not run); one whose subject digest is not
   64 lowercase hex characters, or whose verdicts do not all bind one subject digest (when the roster recorded no subject); one with
   no expiry (a receipt must have an end); one already expired or issued after now; a `receipt_life_s` that is not a sane number
-  of seconds; a signer that fails or returns anything but 64 bytes.
+  of seconds; a decision a receipt was already made for; a signer that fails or returns anything but 64 bytes.
+
+ONE RECEIPT PER DECISION. A decision gets one receipt, for the life of the process that issued it (no other process honours the
+decision at all). The decision is marked just before the signer is asked, under a lock, so two callers racing for it cannot both
+be signed for. None of the refusals above marks it, but a signer that fails does: it may have signed before it failed, so the
+answer is a new decision and not a second try. The mark is this module's own: it does not count what a `DecisionGuard` did with
+the same decision.
 
 TIME. The receipt is stamped when it is made, not when the decision was: the statement is "CNS says so now". It ends at the
 earlier of the decision's own expiry and `receipt_life_s` after now, both rounded DOWN to a millisecond, so a receipt never claims
 a millisecond the decision did not have. `receipt_life_s` has no default; the caller chooses it, and should keep it under the
 verifier's maximum (minutes).
 
-WHAT IT DOES NOT DO. A compromised signer signs anything. A receipt can back several requests inside its life (the issuer's caps
+WHAT IT DOES NOT DO. A compromised signer signs anything. One receipt can still back several requests inside its life (the issuer's caps
 bound that). It does not check its own signature; the issuer's verifier is the judge, and the tests check it with a real one.
 """
 
@@ -54,8 +60,9 @@ from __future__ import annotations
 import hashlib
 import math
 import secrets
+import threading
 import time
-from typing import Callable, Optional
+from typing import Callable, Optional, Set
 
 from cns_composition.super_gate import SUBJECT_SEAT, Decision
 
@@ -75,6 +82,10 @@ RECEIPT_LEN = _BODY_LEN + SIGNATURE_BYTES
 MAX_RECEIPT_LIFE_S = 86_400
 _U63 = 2 ** 63
 _HEX64 = frozenset("0123456789abcdef")
+
+#: Nonces of decisions a receipt was made for, checked and marked together under the lock. Kept for the life of the process.
+_RECEIPTED: Set[str] = set()
+_RECEIPTED_LOCK = threading.Lock()
 
 
 class ReceiptRefused(ValueError):
@@ -194,6 +205,10 @@ def build_receipt(decision: Decision, sign: Callable[[bytes], bytes], key_id: by
     if not 0 <= issued_ms < expires_ms < _U63:
         raise ReceiptRefused("the receipt would have no life left")
 
+    with _RECEIPTED_LOCK:
+        if decision.nonce in _RECEIPTED:
+            raise ReceiptRefused("a receipt was already made for this decision; one decision gets one receipt")
+        _RECEIPTED.add(decision.nonce)
     region = signed_bytes(bytes(key_id), subject, root, issued_ms, expires_ms, bytes(nonce))
     try:
         signature = sign(region)

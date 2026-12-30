@@ -10,6 +10,7 @@ import json
 import math
 import re
 import struct
+import threading
 from pathlib import Path
 
 import pytest
@@ -176,8 +177,8 @@ def test_times_are_rounded_down_so_a_receipt_never_claims_a_millisecond_the_deci
 
 def test_every_receipt_has_its_own_nonce_and_the_nonce_can_be_fixed_for_a_test():
     decision = decide()
-    assert parse(make(decision))["nonce"] != parse(make(decision))["nonce"]
-    assert parse(make(decision, nonce=bytes(range(16))))["nonce"] == bytes(range(16))
+    assert parse(make(decision))["nonce"] != parse(make(decide()))["nonce"]
+    assert parse(make(decide(), nonce=bytes(range(16))))["nonce"] == bytes(range(16))
     with pytest.raises(ValueError):
         make(decision, nonce=b"short")
 
@@ -315,3 +316,61 @@ def test_the_cns_package_is_untouched_by_this_module():
     # The receipt producer lives beside the shapes-only `cns` package, never inside it.
     assert not (ROOT / "cns" / "decision_receipt.py").exists()
     assert dr.__name__ == "cns_composition.decision_receipt"
+
+
+# ------------------------------------------------------------------- one receipt per decision
+
+def test_a_decision_gets_one_receipt_and_a_fresh_decision_gets_its_own():
+    decision = decide()
+    assert len(make(decision)) == 193
+    for _ in range(3):
+        with pytest.raises(ReceiptRefused, match="already made"):
+            make(decision)
+    assert len(make(decide())) == 193
+
+
+def test_a_copy_of_the_decision_does_not_get_a_second_receipt():
+    decision = decide()
+    make(decision)
+    with pytest.raises(ReceiptRefused, match="already made"):
+        make(dataclasses.replace(decision))
+    with pytest.raises(ReceiptRefused, match="not issued"):
+        make(dataclasses.replace(decision, nonce="0" * 32))
+
+
+def test_callers_racing_for_one_decision_get_one_receipt_between_them():
+    decision, start = decide(), threading.Barrier(16)
+    made, refused = [], []
+
+    def ask():
+        start.wait()
+        try:
+            made.append(make(decision))
+        except ReceiptRefused:
+            refused.append(1)
+
+    threads = [threading.Thread(target=ask) for _ in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(made) == 1 and len(refused) == 15
+
+
+def test_a_refusal_before_signing_leaves_the_decision_its_receipt():
+    decision = decide(ttl=3600)
+    with pytest.raises(ReceiptRefused, match="in the future"):
+        make(decision, clock=Clock(NOW - 5))
+    assert len(make(decision)) == 193
+
+
+def test_a_signer_that_failed_may_have_signed_so_the_decision_is_used():
+    decision = decide()
+
+    def broken(data):
+        raise RuntimeError("the line dropped")
+
+    with pytest.raises(ReceiptRefused, match="signer failed"):
+        make(decision, sign=broken)
+    with pytest.raises(ReceiptRefused, match="already made"):
+        make(decision)
