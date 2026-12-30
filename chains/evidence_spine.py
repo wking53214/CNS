@@ -21,9 +21,11 @@ THE FIVE HOPS, AND WHAT CONNECTS THEM
   CCC                  judges the attempt to ingest the document into its store (`CccGate`, ALPHA only), on a scratch
                        copy of the store, so deciding registers nothing.
 
-No repository ships the step from TIE evidence to a kernel root, or from a kernel root to a gateway artifact. This
-script writes that step itself (`kernel_root`, `door`, `ccc_ingest`), the way any caller has to, and says so. That is the point of
-two scenarios: the kernel and the gateway cannot tell whether a caller's step was honest.
+None of the five ships the step from TIE evidence to a kernel root, or from a kernel root to a gateway artifact.
+Spine (github.com/wking53214/Spine) does: it imports the repositories together and holds those steps and the one from
+the document to CCC's attempt (`kernel_root`, `door`, `ccc_ingest`). This script passes Spine the deployment's choices
+(the kernel's guard, the door's authority) and builds the weakened kernels some scenarios need itself. A caller can
+still write its own step, and the kernel and the gateway cannot tell whether it was honest.
 
 The roster is held once by `cns_composition.super_gate.SuperGate`: HERALD's source gate, the kernel's root gate and
 the gateway and CCC at ALPHA, HERALD's confidence gate at OMEGA on the claim the decision rests on (the invoice amount).
@@ -31,8 +33,8 @@ the gateway and CCC at ALPHA, HERALD's confidence gate at OMEGA on the claim the
 The five gates each bind their verdict to what they judged, and nothing makes them judge the same document. So the
 roster also names `same_subject`: for each of the five seats, a reader (`reads_*` below) says which document its
 candidate is about and the SHA-256 of that document's text, and the super gate's first seat refuses the decision
-unless all five agree. The readers are written here with the other caller steps, so they are only as honest as those
-steps; what changed is that a hop which drifts from the document HERALD read is now caught, where before every
+unless all five agree. The readers for these five seats are Spine's, and the reader for TIE's intake seat is written
+here; all are only as honest as the caller that uses them; what changed is that a hop which drifts from the document HERALD read is now caught, where before every
 verdict was bound, PASS, and about a different thing.
 
 WHAT THE ROSTER ASKS OF THE GUARDS THEMSELVES
@@ -119,14 +121,12 @@ ingest a conclusion and a model may not enter material as evidence. Methods CCC 
 
 This is a check, not a demonstration: every scenario states the facts it must produce, and the script exits 1 if any
 differs, naming the scenario and the fact. Run with HERALD (at its root), TIE, Conservation_Kernel and
-Governance_Gateway (each under src/) and CCC (at its root) importable.
+Governance_Gateway and Spine (each under src/), and CCC and UAI-2 (each at its root) importable.
 """
 
 from __future__ import annotations
 
 import dataclasses
-import datetime
-import hashlib
 import json
 import logging
 import os
@@ -135,16 +135,13 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from ccc.cns_connector import Attempt, CccGate
-from ccc.cns_connector import attempt as ccc_attempt
-from ccc.cns_connector import attempt_digest, write_request_digest
 from ccc.errors import WritePermissionRefused
 from ccc.models import Actor as CccActor
 from ccc.models import EpistemicStatus as CccStatus
 from ccc.models import ProvenanceStatus, RoadSignCategory
-from ccc.permission import WriteRequest
 from ccc.system import CCCSystem
 from cns.gate import GateOutcome, GateResult
 from cns_composition.figure_check import disagreements
@@ -161,21 +158,19 @@ from cns_interop.session import Decider, Requester
 from cns_interop.trust import TrustPolicy
 from cns_interop.wire import dumps, loads
 from conservation_kernel import Actor, Artifact as RootArtifact, ConservationKernel, EvidenceRecord, Proposition
-from conservation_kernel.cns_connector import DEFAULT_ROOT_SUBJECT, CnsRootAdmissionGate, root_digest
+from conservation_kernel.cns_connector import CnsRootAdmissionGate
 from conservation_kernel.enums import EpistemicStatus as RootStatus
 from conservation_kernel.enums import EvidenceKind, OriginStatus
 from conservation_kernel.errors import InvalidEvent
 from conservation_kernel.ledger import ConservationLedger
 from conservation_kernel.registry import EvidenceRegistry
 from governance_gateway.cns_connector import CnsGate as GatewayGate
-from governance_gateway.cns_connector import artifact_digest as door_digest
-from governance_gateway.cns_connector import artifact_subject as door_subject
 from governance_gateway.gateway import GovernanceGateway
 from governance_gateway.models import Artifact as DoorArtifact
 from governance_gateway.models import Authority, EpistemicStatus, Scope
 from herald import ConfidenceGate, HumanConfirmation, build_handoff
-from herald.cns_connector import (DEFAULT_SOURCE_SUBJECT, DEFAULT_SUBJECT, HeraldConfidenceGate, HeraldSourceGate,
-                                  claim_digest, run_governed, source_digest)
+from herald.cns_connector import (HeraldConfidenceGate, HeraldSourceGate,
+                                  run_governed)
 from herald.handoff import export_key_id as herald_export_key_id
 from herald.handoff import export_public_pem
 from herald.source import STANDING_ATTESTATION, STANDING_RECORD, SourceDocument
@@ -183,6 +178,12 @@ from tie.evidence.herald_intake import HeraldIntakeRefused, evidence_from_herald
 from tie.evidence.herald_intake import export_key_id as tie_export_key_id
 from tie.cns_connector import INTAKE_SUBJECT, HeraldIntake, TieIntakeGate, intake_digest
 from tie.models import SourceRecord
+from spine.ccc import binds_write, ccc_doors_all_named, ccc_ingest, reads_write
+from spine.door import door as spine_door
+from spine.evidence import TieEvidenceGuard, kernel_evidence, tie_evidence_guard
+from spine.evidence import kernel_root as spine_kernel_root
+from spine.readers import (binds_attempt, binds_claim, binds_document, binds_door, binds_root, reads_attempt,
+                           reads_claim, reads_document, reads_door, reads_root, sha256)
 
 PASS, BREACH = GateOutcome.PASS.value, GateOutcome.TERMINAL_BREACH.value
 
@@ -273,95 +274,26 @@ def tie_intake(export: dict, source_id: str, text: str) -> HeraldIntake:
     return HeraldIntake(SourceRecord(source_id=source_id, content=text), export)
 
 
-class TieEvidenceGuard:
-    """The spine's evidence guard, as a kind of object, so a roster can accept this guard and not just any function."""
-
-    def __init__(self, permits: Callable[[EvidenceRecord], bool]) -> None:
-        self._permits = permits
-
-    def __call__(self, record: EvidenceRecord) -> bool:
-        return self._permits(record)
-
-
-def tie_source_sha256(record: Any) -> Optional[str]:
-    """The source text hash TIE verified a claim against, as TIE wrote it in the record's notes."""
-    prefix = "source_sha256: "
-    return next((note[len(prefix):] for note in record.notes if note.startswith(prefix)), None)
-
-
-def tie_detail(record: Any) -> Dict[str, object]:
-    """What the kernel's registry should hold for a record TIE produced: derived from TIE's record, never the caller's text."""
-    return {"source_id": record.source_ref.source_id, "source_sha256": tie_source_sha256(record),
-            "statement_sha256": record.statement_sha256}
-
-
-def tie_evidence_guard(evidence: list, source_id: str, text: str = "") -> Callable[[EvidenceRecord], bool]:
-    """The kernel's `evidence_guard`: it permits an evidence record only if TIE produced it, from this source.
-
-    The evidence has to be in the kernel's registry before the roster can decide (the root seat checks that a root's
-    citations exist), so no decision exists yet and a decision guard cannot be the permission here. What the guard
-    checks is the record against what TIE wrote for that id: the source it names, the source text hash TIE verified
-    the claim against (TIE's note, not a caller's account of the text), and the statement digest. A record TIE never
-    produced, one about another source, one from another text, or one of another kind is refused. The guard does not
-    take the caller's `text`: since the caller can say anything about the text, what it is checked against is TIE's
-    record. The record must be exactly what `kernel_evidence` gives for that id, so an id cannot be taken first with
-    false metadata (its provider, its independence, whether it is active, its detail, the proposition it supports).
-    Only `created_at` is left out of that comparison, because it is when the record was added; it must still be a
-    time with an offset that is not in the future. Unlike the root guard it is not spent by a yes, because one
-    document gives TIE many records. Policy, like READERS."""
-    produced = {record.evidence_id for record in evidence}
-    expected = {record.evidence_id: kernel_evidence(record, f"p{n}") for n, record in enumerate(evidence)}
-
-    def added_by_now(created_at: object) -> bool:
-        # created_at is when the record was added: a time with an offset, not later than now (a minute of clock skew is
-        # allowed). One that says it is older than it is cannot be told from an honest one, so this does not try.
-        try:
-            moment = datetime.datetime.fromisoformat(str(created_at))
-        except ValueError:
-            return False
-        return moment.tzinfo is not None and moment <= datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=60)
-
-    def whole(record: EvidenceRecord) -> Dict[str, object]:
-        # created_at is when the record was added, not part of what it says, so it is the one part left out.
-        return {name: part for name, part in record.to_dict().items() if name != "created_at"}
-
-    def permits(record: EvidenceRecord) -> bool:
-        if not (record.evidence_id in produced and record.kind is EvidenceKind.SOURCE_OBSERVATION):
-            return False
-        detail = expected[record.evidence_id].detail
-        return (detail["source_sha256"] is not None and detail["source_id"] == source_id
-                and whole(record) == whole(expected[record.evidence_id]) and added_by_now(record.created_at))
-    return TieEvidenceGuard(permits)
-
-    return TieEvidenceGuard(permits)
-
-
-def kernel_evidence(record, pid: str) -> EvidenceRecord:
-    """The kernel's evidence record for one TIE record: the one translation, used to add the record and, in
-    `tie_evidence_guard`, to say exactly what may be added under that id. The proposition `pid` it supports is part of
-    it, and the detail comes from TIE's own record (`tie_detail`), never from the caller's text."""
-    return EvidenceRecord(evidence_id=record.evidence_id, subject_id=pid, kind=EvidenceKind.SOURCE_OBSERVATION,
-                          provided_by=Actor.model("herald"), detail=tie_detail(record))
-
-
 def kernel_root(evidence: list, source_id: str, text: str, status: RootStatus = RootStatus.INFERENCE,
                 cite_evidence: bool = True, guard: Optional[DecisionGuard] = None,
                 unguarded: bool = False, evidence_guarded: bool = True,
                 permissive: bool = False) -> Tuple[ConservationKernel, RootArtifact]:
-    """The caller's step from TIE evidence to a kernel root. No repository ships this; it is written here.
+    """The kernel and the root for one run, from TIE's evidence.
 
-    The kernel is built with a guard (the one given, else a fresh one that nothing opens): it registers a root only
-    when the guard says so. `unguarded=True` builds the kernel without one, which registers any root it admits. It is
-    also built with an evidence guard (`tie_evidence_guard`), so its registry takes only the evidence TIE produced
-    from this document; `evidence_guarded=False` builds it without one, which takes any evidence at all.
-    `permissive=True` builds it with a guard of each kind that says yes to everything: a guard is there, and nothing
-    stands behind it."""
+    The honest build is Spine's `kernel_root`, given the deployment's guard (the one passed, else a fresh one that
+    nothing opens). Spine offers no way to build a weaker kernel, so the weakened builds some scenarios need are written
+    here. `unguarded=True` builds the kernel without a root guard, which registers any root it admits.
+    `evidence_guarded=False` builds it without an evidence guard, which takes any evidence at all. `permissive=True`
+    builds it with a guard of each kind that says yes to everything: a guard is there, and nothing stands behind it.
+    `cite_evidence=False` leaves the propositions citing no evidence."""
+    if not (unguarded or permissive) and evidence_guarded and cite_evidence:
+        return spine_kernel_root(evidence, source_id, text, root_guard=guard or fresh_guard(), status=status)
     if permissive:
         kernel = ConservationKernel(root_guard=lambda artifact: True, evidence_guard=lambda record: True)
     else:
         kernel = ConservationKernel(root_guard=None if unguarded else guard or fresh_guard(), allow_unguarded_roots=unguarded,
                                     allow_unguarded_evidence=not evidence_guarded,
-                                    evidence_guard=tie_evidence_guard(evidence, source_id, text) if evidence_guarded else None,
+                                    evidence_guard=tie_evidence_guard(evidence, source_id) if evidence_guarded else None,
                                     refuse_inactive_root_evidence=True)
     propositions = []
     for n, record in enumerate(evidence):
@@ -379,24 +311,8 @@ def kernel_root(evidence: list, source_id: str, text: str, status: RootStatus = 
 
 
 def door(root: RootArtifact, source_id: str) -> DoorArtifact:
-    """The caller's step from a kernel root to the artifact the gateway judges. No repository ships this either."""
-    return DoorArtifact.create(artifact_id=f"door:{source_id}",
-                               payload={"root": root.artifact_digest, "content_sha256": sha256(root.content)},
-                               provenance={"origin": "conservation_kernel", "source_id": source_id},
-                               epistemic_status=EpistemicStatus.INFERENCE,
-                               authority=Authority(actor="evidence-spine", grant="read"), scope=Scope.READ_ONLY)
-
-
-def ccc_ingest(text: str, source_id: str, **more) -> Attempt:
-    """The caller's step from the document to the attempt CCC judges: HERALD's reading, taken in as material of unknown
-    standing by a model actor. No repository ships this either. `more` overrides what the attempt asks CCC to record.
-
-    It is UNKNOWN and not INFERENCE since CCC #51: `ingest` takes material in and refuses to make a conclusion
-    (CCC-EPISTEMIC-001), and a model may not enter material as evidence or as a human-established record
-    (CCC-RATIFICATION-001), so UNKNOWN is the honest standing for a document a machine read. A conclusion about it is
-    made later by `derive`, `infer` or `interpret`, which keep the evidence it rests on and ask the permission themselves."""
-    return ccc_attempt("ingest", text, actor=CccActor.model("herald"), epistemic_status=CccStatus.UNKNOWN,
-                       metadata={"source_id": source_id}, reason="document read by HERALD", **more)
+    """Spine's `door`, carrying this script's one authority."""
+    return spine_door(root, source_id, authority=SPINE_AUTHORITY)
 
 
 def tampered(artifact: DoorArtifact) -> DoorArtifact:
@@ -404,122 +320,15 @@ def tampered(artifact: DoorArtifact) -> DoorArtifact:
     return dataclasses.replace(artifact, payload={**artifact.payload, "root": "edited after sealing"})
 
 
-def sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def reads_document(document: SourceDocument) -> Judged:
-    return Judged(document.source_id, sha256(document.text))
-
-
-def reads_root(root: RootArtifact) -> Judged:
-    """The one source the root's propositions cite, and the digest of the root's content."""
-    cited = {ref for proposition in root.propositions for ref in proposition.source_refs}
-    return Judged(next(iter(cited)) if len(cited) == 1 else "", sha256(root.content))
-
-
-def reads_door(entry: DoorArtifact) -> Judged:
-    return Judged(entry.provenance["source_id"], entry.payload["content_sha256"])
-
-
 def reads_intake(intake: HeraldIntake) -> Judged:
     """The source TIE is asked to take the export in for, and the digest of that source's text."""
     return Judged(intake.source.source_id, sha256(intake.source.content))
-
-
-def reads_attempt(att: Attempt) -> Judged:
-    """The source CCC is asked to record the document under, and the digest of the text it is asked to ingest."""
-    return Judged(att.kwargs["metadata"]["source_id"], sha256(att.args[0]))
-
-
-#: The direct writes to CCC that carry a document the roster judged. Policy, like READERS.
-WRITES_A_DOCUMENT = ("ingest", "record")
-
-#: The direct writes to CCC that carry something no seat of the roster judges: a conclusion (`derive`, `infer`,
-#: `interpret`), a finding (`record_external_finding`, `discover`), an observation (`detect_road_sign`,
-#: `record_road_sign`) or a link between records (`attach_evidence`, `relate`). None carries the text the roster
-#: compared, so no roster decision opens them. Policy, like READERS: held by `ccc_doors_all_named` against the doors
-#: CCC really gates.
-#:
-#: CCC does not ask the roster about the operations that act on an existing record or that a person performs
-#: (`accept`, `reject`, `decide`, `correct`, `amend`, `supersede`, `redact`, `erase`, and the rest). They ask CCC's
-#: human verifier (`ccc.human_auth`) instead, so they are not listed here.
-WRITES_NO_DOCUMENT = ("derive", "infer", "interpret", "record_external_finding", "discover", "detect_road_sign",
-                      "record_road_sign", "attach_evidence", "relate")
-
-
-def reads_write(request: WriteRequest) -> Judged:
-    """The document a direct write to CCC is about, for a CCC built with the roster's permission.
-
-    `ingest` and `record` carry one: the source CCC is asked to record the text under, and the digest of that text,
-    read as `reads_attempt` reads it. The doors in `WRITES_NO_DOCUMENT` carry a conclusion, a finding or an
-    observation, which no seat of the roster judges, so they name no document and stay refused after any decision. A
-    door that is in neither list is refused too: an unknown door stays shut."""
-    if request.operation in WRITES_A_DOCUMENT:
-        return Judged(request.kwargs["metadata"]["source_id"], sha256(request.args[0]))
-    if request.operation in WRITES_NO_DOCUMENT:
-        raise ValueError(f"{request.operation} names no document the roster judged: it carries a conclusion, a "
-                         "finding or an observation, and no seat judges those")
-    raise ValueError(f"{request.operation} is a door the roster has no reading for, so it stays shut")
-
-
-def ccc_gated_doors() -> Tuple[str, ...]:
-    """Every public method of CCC that asks its write permission, found on CCC itself, sorted.
-
-    CCC wraps each of them with its permission decorator, which keeps the method's own name and a pointer to the
-    method it wraps. Human-only methods are wrapped by a different decorator (the human verifier), so the wrapper's
-    code is checked too: only the permission decorator's wrapper counts. The list is CCC's own, not copied here."""
-    def asks_permission(method) -> bool:
-        wrapper = getattr(method, "__code__", None)
-        return wrapper is not None and wrapper.co_qualname.startswith("_asks_permission.")
-
-    return tuple(sorted(name for name in dir(CCCSystem)
-                        if callable(getattr(CCCSystem, name))
-                        and hasattr(getattr(CCCSystem, name), "__wrapped__")
-                        and getattr(CCCSystem, name).__qualname__ == f"CCCSystem.{name}"
-                        and asks_permission(getattr(CCCSystem, name))))
-
-
-def ccc_doors_all_named() -> str:
-    """Empty if `reads_write` has a reading for exactly the doors CCC gates, else what differs.
-
-    A door CCC starts gating that the reader does not name goes red here, instead of staying shut unnoticed; a door
-    named that CCC no longer gates goes red too, so the policy cannot drift away from the repository it describes."""
-    named, gated = set(WRITES_A_DOCUMENT) | set(WRITES_NO_DOCUMENT), set(ccc_gated_doors())
-    parts = []
-    if gated - named:
-        parts.append("CCC gates doors the reader does not name: " + ", ".join(sorted(gated - named)))
-    if named - gated:
-        parts.append("the reader names doors CCC does not gate: " + ", ".join(sorted(named - gated)))
-    return "; ".join(parts)
-
-
-def reads_claim(claim) -> Judged:
-    return Judged(claim.source_id, claim.source_hash or "")
 
 
 #: How each seat's candidate says which document it is about. Policy, like REQUIRED_SEATS: reviewed with it.
 READERS = {"HERALD:herald_source": reads_document, "TIE:tie_intake": reads_intake, "Conservation_Kernel:root_admission": reads_root,
            "Governance_Gateway:governance_gateway": reads_door, "HERALD:herald_confidence": reads_claim,
            "CCC:ccc.transition": reads_attempt}
-
-
-def binds_document(document: SourceDocument) -> Tuple[str, str]:
-    return DEFAULT_SOURCE_SUBJECT, source_digest(document)
-
-
-def binds_root(root: RootArtifact) -> Tuple[str, str]:
-    """What the kernel's verdict on a root is bound to: the root's id and its whole artifact digest, every proposition."""
-    return DEFAULT_ROOT_SUBJECT, root_digest(root)
-
-
-def binds_door(entry: DoorArtifact) -> Tuple[str, str]:
-    return door_subject(entry), door_digest(entry)
-
-
-def binds_attempt(att: Attempt) -> Tuple[str, str]:
-    """What CCC's verdict on an attempt is bound to: the operation and every argument, defaults applied."""
-    return att.subject, attempt_digest(att)
 
 
 def binds_intake(intake: HeraldIntake) -> Tuple[str, str]:
@@ -529,24 +338,11 @@ def binds_intake(intake: HeraldIntake) -> Tuple[str, str]:
     return INTAKE_SUBJECT, intake_digest(intake.source, records)
 
 
-def binds_claim(claim) -> Tuple[str, str]:
-    return DEFAULT_SUBJECT, claim_digest(claim)
-
-
 #: What each seat's verdict must be bound to, read with the digest function that seat's own repository exports. With
 #: `strict_binding` a verdict bound to anything else is a breach. Policy, like READERS: reviewed with it.
 BINDINGS = {"HERALD:herald_source": binds_document, "TIE:tie_intake": binds_intake, "Conservation_Kernel:root_admission": binds_root,
             "Governance_Gateway:governance_gateway": binds_door, "HERALD:herald_confidence": binds_claim,
             "CCC:ccc.transition": binds_attempt}
-
-
-def binds_write(request: WriteRequest) -> Tuple[str, str]:
-    """What a direct write to CCC must be bound to: the same subject and digest CCC's verdict on the attempt carries.
-
-    The operation is the subject (an `Attempt` is labelled by its operation) and the digest covers the operation and
-    every argument with its defaults applied, so `record` where `ingest` was judged, another actor, another status
-    or any other changed argument does not match."""
-    return request.operation, write_request_digest(request)
 
 
 #: What kind of gate belongs in each seat: the class its own repository ships. A seat's name says which gate is meant;
@@ -899,7 +695,7 @@ def evidence_with_altered_metadata() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, _ = tie(read.export, "doc-1", INVOICE)
     honest = kernel_evidence(evidence[0], "p0")
-    kernel = ConservationKernel(root_guard=fresh_guard(), evidence_guard=tie_evidence_guard(evidence, "doc-1", INVOICE))
+    kernel = ConservationKernel(root_guard=fresh_guard(), evidence_guard=tie_evidence_guard(evidence, "doc-1"))
     detail = dict(honest.detail)
     altered = [dataclasses.replace(honest, provided_by=Actor.human("independent-auditor"), independent=True),
                dataclasses.replace(honest, active=False),
@@ -1407,7 +1203,7 @@ def evidence_with_odd_timestamp() -> Dict[str, object]:
     read = herald(INVOICE, "doc-1")
     evidence, _ = tie(read.export, "doc-1", INVOICE)
     honest = kernel_evidence(evidence[0], "p0")
-    kernel = ConservationKernel(root_guard=fresh_guard(), evidence_guard=tie_evidence_guard(evidence, "doc-1", INVOICE))
+    kernel = ConservationKernel(root_guard=fresh_guard(), evidence_guard=tie_evidence_guard(evidence, "doc-1"))
     odd = [dataclasses.replace(honest, created_at=when) for when in ("2999-01-01T00:00:00+00:00", "last tuesday",
                                                                       "2026-10-30T10:00:00")]
     refusals = [refused_by_evidence_guard(lambda record=record: kernel.registry.add_evidence(record)) for record in odd]
