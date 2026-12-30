@@ -8,6 +8,7 @@ import pathlib
 import pytest
 from cns.gate import GateOutcome
 
+from cns_composition.ccc_admission import ACCEPT_UNVERIFIED_RECORD_KEEPER as UNVERIFIED
 from cns_composition.ccc_admission import (
     SOURCE,
     CccRecordGate,
@@ -85,7 +86,7 @@ def test_answers_other_than_held_mean_what_they_meant_with_a_key(answer, outcome
 
 def test_without_a_key_the_stand_in_is_still_believed():
     """A recorded gap, stated as an assertion: with no key the door takes the store's word."""
-    assert admit(ITEM, OnlySaysHeld()) is ITEM
+    assert admit(ITEM, OnlySaysHeld(), attestation_key=UNVERIFIED) is ITEM
 
 
 @pytest.mark.parametrize("bad", [b"", b"short", "k" * 32, 5])
