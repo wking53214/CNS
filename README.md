@@ -505,7 +505,7 @@ written against `cns.gate`, so the purity test would reject it inside the packag
 | package | modules | role |
 |---|---|---|
 | `cns_composition` | `compose`, `compose_library`, `adapters`, `herald_passthrough` | orchestrators, adapters and outcome translation over `cns.gate`; tests in `cns_composition/tests`. The SWIZZLE and ghost_tools adapters run nothing of their own: they take the real run as a function from the caller and refuse without one |
-| `cns_composition` | `ccc_admission` | rule 2 of the Triad governance design, no CCC record, no use: the door Triad output passes through. CNS asks CCC through a one-method lookup CCC supplies (`ccc.record_status.MachineRecords`) and refuses anything CCC does not hold with exactly that text |
+| `cns_composition` | `ccc_admission` | rule 2 of the Triad governance design, no CCC record, no use: the door Triad output passes through. CNS asks CCC through a one-method lookup CCC supplies (`ccc.record_status.MachineRecords`) and refuses anything CCC does not hold with exactly that text. Without an `attestation_key` it believes whatever lookup it is handed; with one, a record also needs a stamp written under that key |
 | `cns_composition` | `resubmission` | makes RETRY mean "come back changed": an ALPHA gate that passes first and changed submissions, allows an unchanged resubmission up to a cap (default 3 in a row) and refuses it after, and refuses a return to an earlier version as oscillation. Ported from innovation_os `retry_guard` |
 | `cns_composition` | `gate_chain` | runs the gates the repositories ship (ghost_tools, SWIZZLE, ASSAY, the Judge, and any object with a `name`, a `position` and a `check`) on real candidates and resolves them with `cns.gate.resolve`. Every ALPHA gate runs, OMEGA runs only if they all passed, a gate that raises or answers at the wrong end is a recorded breach, a misplaced gate is refused before anything runs. `LibraryComposer` is not used because it canonicalizes only the last step. CNS imports no repository |
 
@@ -588,6 +588,14 @@ decision means the comparison ran.
 The readers are policy: write them beside the required roster. The check
 compares what the readers say, so it is only as honest as they are.
 `chains/evidence_spine.py` uses it across HERALD, the kernel, the gateway and CCC.
+
+This compares what the seats were handed, not what each approval is stamped with. The roster checks that every PASS is
+bound to the candidate its own seat was handed only when it is built with `strict_binding=True` and a `binding_of`
+reader for each seat. That is off unless you ask for it: without it, no approval is compared with its candidate. Turn
+it on, and give the guard `require_strict_binding=True` so that it refuses a decision made without it. A `binding_of`
+reader has to compute its answer from the candidate's content; one that returns a fixed label checks nothing. A signed
+receipt does not say whether strict binding was on.
+
 The spine also builds CCC with a guard as its `write_permission`, so a direct `ingest` after a roster "no" is
 refused and an approved decision opens it once, for the one document it judged. The doors that create a conclusion,
 a finding or a road sign (`derive`, `infer`, `interpret`, `record_external_finding`, `discover`, `detect_road_sign`
@@ -619,7 +627,10 @@ Reading the same document is not the same as being the same object, so a guard c
 spent on another with the same source and text. Use the digest function the seat's own repository exports as
 `binding_of`, and pass `expected_seats` so a decision from a roster that lacks the seats you require, such as a short
 roster of gates that pass anything, cannot open it. `expected_seats` checks seat names, not what stands behind a
-name. One use means one yes: the guard answers under a lock. It protects
+name. One use means one yes: the guard answers under a lock. That covers
+guards in this process, not receipts: `build_receipt` (below) does not look at
+whether a decision was spent, and the limit on receipts sits with the issuer
+that reads them. A guard protects
 the kernels built with it. A roster can insist on that: seat the kernel's root
 gate with `require_guard=True` and a kernel built without a guard gets no
 approval. Add `require_evidence_guard=True` and a kernel whose registry takes evidence

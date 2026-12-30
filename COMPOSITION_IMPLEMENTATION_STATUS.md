@@ -202,11 +202,13 @@ trace2 = composer.compose(path, subject2, cycle=1)
 assert trace.steps[0].subject_hash != trace2.steps[0].subject_hash
 ```
 
-**Property**: Prevents verdicts from being reused across different content.
+**Property**: the trace records which content it was run for. `LibraryComposer` does not compare that digest with what a
+verdict was given for, so it does not prevent reuse. `SuperGate` with `strict_binding=True` does.
 
 ## Convergence Semantics
 
-Composition trace reports `converged` status:
+Composition trace reports `converged` status. It looks only at the last step: a refusal at an earlier step does not
+change it, so `converged` with a PASS does not mean every system passed.
 
 ```python
 # Converged when final outcome is deterministic (not RETRY)
@@ -265,7 +267,7 @@ The composition orchestrator eliminates the need for a universal translator (HER
 4. Allowing direct pass-through when models are compatible
 
 ### Subject Binding is Primitive
-Cryptographic digest prevents outcome reuse across different content. This is enforced at every composition step, not just at entry/exit.
+Every step records a cryptographic digest of the subject. Nothing in `LibraryComposer` compares it (see "Subject Binding" above).
 
 ### Convergence Drives Routing
 Instead of hardcoding system order, the orchestrator can:
