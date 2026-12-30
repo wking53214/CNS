@@ -85,7 +85,8 @@ partition fits the lock states. And no Beta change is needed, because CNS alread
 rule. `strict_problems` and `strict_root` now take `decision_rule` (the verifier's own rules) and `require_decision_rule`.
 With them, a Decision citing a lock in the wrong state is a named problem (the `rules:` scenarios). They are off by default,
 so the GAP row stays true for a verifier that supplies no rules. Rule priority is not re-run: a Decision that names another
-rule whose requirements the lock states also meet is accepted.
+rule whose requirements the lock states also meet is accepted. The rule is held against the lock states the contents
+record, so a forger who rewrites zeta's lock contents as well is not caught by this: that is A1, accepted above.
 
 This route was proposed in the pull request that added this note; merging it is the owner's approval of it.
 
