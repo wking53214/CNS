@@ -4,6 +4,7 @@ source is judged under its own name, with its own stamp, and its verdicts bind t
 import pytest
 from cns.gate import GateOutcome
 
+from cns_composition.ccc_admission import ACCEPT_UNVERIFIED_RECORD_KEEPER as UNVERIFIED
 from cns_composition.ccc_admission import (
     GATE_NAME,
     SOURCE,
@@ -33,7 +34,7 @@ class Records:
 
 def test_the_default_source_is_the_triad_and_nothing_about_it_changes():
     store = Records({SOURCE: "held"})
-    result = CccRecordGate(store).check(ITEM)
+    result = CccRecordGate(store, attestation_key=UNVERIFIED).check(ITEM)
     assert result.outcome is GateOutcome.PASS
     assert store.asked == [(SOURCE, "c1", text_digest(ITEM.text))]
     assert result.subject == f"{SOURCE}:c1"
@@ -41,7 +42,7 @@ def test_the_default_source_is_the_triad_and_nothing_about_it_changes():
 
 def test_another_source_is_asked_about_under_its_own_name():
     store = Records({"scanner": "held"})
-    result = CccRecordGate(store, source="scanner").check(ITEM)
+    result = CccRecordGate(store, source="scanner", attestation_key=UNVERIFIED).check(ITEM)
     assert result.outcome is GateOutcome.PASS
     assert store.asked == [("scanner", "c1", text_digest(ITEM.text))]
     assert result.subject == "scanner:c1" and result.gate == GATE_NAME
@@ -49,13 +50,13 @@ def test_another_source_is_asked_about_under_its_own_name():
 
 def test_a_record_held_for_the_triad_does_not_admit_the_same_item_for_another_source():
     store = Records({SOURCE: "held"})
-    assert CccRecordGate(store, source="scanner").check(ITEM).outcome is GateOutcome.RETRY
+    assert CccRecordGate(store, source="scanner", attestation_key=UNVERIFIED).check(ITEM).outcome is GateOutcome.RETRY
 
 
 def test_a_verdict_binds_to_its_own_source_only():
     store = Records({SOURCE: "held", "scanner": "held"})
-    triad = CccRecordGate(store).check(ITEM)
-    scanner = CccRecordGate(store, source="scanner").check(ITEM)
+    triad = CccRecordGate(store, attestation_key=UNVERIFIED).check(ITEM)
+    scanner = CccRecordGate(store, source="scanner", attestation_key=UNVERIFIED).check(ITEM)
     assert triad.subject_digest != scanner.subject_digest
 
 
@@ -72,4 +73,4 @@ def test_the_stamp_is_checked_for_the_source_the_gate_names():
 @pytest.mark.parametrize("bad", ["", None, 7, b"scanner"])
 def test_a_source_must_be_a_non_empty_string(bad):
     with pytest.raises(ValueError, match="source"):
-        CccRecordGate(Records({}), source=bad)
+        CccRecordGate(Records({}), source=bad, attestation_key=UNVERIFIED)

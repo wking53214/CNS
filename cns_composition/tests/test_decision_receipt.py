@@ -10,6 +10,7 @@ import json
 import math
 import re
 import struct
+import threading
 from pathlib import Path
 
 import pytest
@@ -19,9 +20,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from cns_composition import decision_receipt as dr
+from cns_composition.decision_guard import DecisionGuard
 from cns_composition.decision_receipt import ReceiptRefused, build_receipt, key_id_of, signed_bytes
-from cns_composition.super_gate import SuperGate
-from cns_composition.tests.test_super_gate import FakeGate, reads
+from cns_composition.super_gate import SuperGate, _proof
+from cns_composition.tests.test_super_gate import FakeGate, bindings, reads
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = json.loads((ROOT / "contracts" / "decision-receipt-vectors.json").read_text(encoding="utf-8"))
@@ -62,7 +64,7 @@ def decide(clock=None, ttl=3600, door=GateOutcome.PASS, digest=DIGEST, context=N
     seats = [("Governance_Gateway", FakeGate("door", A, door)), ("DIT", FakeGate("judge", OM))]
     given = {DOOR: ("doc-1", digest), JUDGE: ("doc-1", digest)}
     return SuperGate(seats, required=(DOOR, JUDGE, "CNS:same_subject"), same_subject={DOOR: reads, JUDGE: reads},
-                     clock=clock).decide(given, ttl=ttl, context=context)
+                     binding_of=bindings(DOOR, JUDGE), clock=clock).decide(given, ttl=ttl, context=context)
 
 
 class Bound(FakeGate):
@@ -79,9 +81,10 @@ class Bound(FakeGate):
 def plain_decision(clock=None, ttl=3600, digests=("same", "same")):
     """A roster with no `same_subject` check, so the decision records no `subject`; the subject is what the verdicts bind."""
     clock = clock or Clock(NOW)
-    seats = [("Governance_Gateway", Bound("door", A, subject_digest({"d": digests[0]}))),
-             ("DIT", Bound("judge", OM, subject_digest({"d": digests[1]})))]
-    return SuperGate(seats, required=(DOOR, JUDGE), clock=clock).decide({DOOR: "x", JUDGE: "x"}, ttl=ttl)
+    door, judge = (subject_digest({"d": d}) for d in digests)
+    seats = [("Governance_Gateway", Bound("door", A, door)), ("DIT", Bound("judge", OM, judge))]
+    return SuperGate(seats, required=(DOOR, JUDGE), clock=clock,
+                     binding_of={DOOR: lambda c: ("door", door), JUDGE: lambda c: ("judge", judge)}).decide({DOOR: "x", JUDGE: "x"}, ttl=ttl)
 
 
 def parse(wire):
@@ -175,8 +178,8 @@ def test_times_are_rounded_down_so_a_receipt_never_claims_a_millisecond_the_deci
 
 def test_every_receipt_has_its_own_nonce_and_the_nonce_can_be_fixed_for_a_test():
     decision = decide()
-    assert parse(make(decision))["nonce"] != parse(make(decision))["nonce"]
-    assert parse(make(decision, nonce=bytes(range(16))))["nonce"] == bytes(range(16))
+    assert parse(make(decision))["nonce"] != parse(make(decide()))["nonce"]
+    assert parse(make(decide(), nonce=bytes(range(16))))["nonce"] == bytes(range(16))
     with pytest.raises(ValueError):
         make(decision, nonce=b"short")
 
@@ -211,6 +214,16 @@ def test_a_decision_that_did_not_pass_is_refused(outcome):
 def test_a_decision_made_for_a_context_is_refused_for_now():
     with pytest.raises(ReceiptRefused, match="context"):
         make(decide(context={"action": "deploy"}))
+
+
+def test_a_decision_that_lists_the_agreement_seat_but_records_no_subject_is_refused():
+    # No roster issues one, so the proof is remade here: the receipt does not rest on the roster's refusal alone.
+    d = decide()
+    d = dataclasses.replace(d, subject=None, proof=_proof(d.run, d.root, None, d.nonce, d.issued_at, d.expires_at,
+                                                            strict_binding=d.strict_binding))
+    assert d.issued and d.allowed
+    with pytest.raises(ReceiptRefused, match="records no agreed subject"):
+        make(d)
 
 
 def test_a_decision_with_no_expiry_is_refused():
@@ -304,3 +317,122 @@ def test_the_cns_package_is_untouched_by_this_module():
     # The receipt producer lives beside the shapes-only `cns` package, never inside it.
     assert not (ROOT / "cns" / "decision_receipt.py").exists()
     assert dr.__name__ == "cns_composition.decision_receipt"
+
+
+# ------------------------------------------------------------------- one use per decision
+
+def test_a_decision_gets_one_receipt_and_a_fresh_decision_gets_its_own():
+    decision = decide()
+    assert len(make(decision)) == 193
+    for _ in range(3):
+        with pytest.raises(ReceiptRefused, match="already used"):
+            make(decision)
+    assert len(make(decide())) == 193
+
+
+def test_a_copy_of_the_decision_does_not_get_a_second_receipt():
+    decision = decide()
+    make(decision)
+    with pytest.raises(ReceiptRefused, match="already used"):
+        make(dataclasses.replace(decision))
+    with pytest.raises(ReceiptRefused, match="not issued"):
+        make(dataclasses.replace(decision, nonce="0" * 32))
+
+
+def test_callers_racing_for_one_decision_get_one_receipt_between_them():
+    decision, start = decide(), threading.Barrier(16)
+    made, refused = [], []
+
+    def ask():
+        start.wait()
+        try:
+            made.append(make(decision))
+        except ReceiptRefused:
+            refused.append(1)
+
+    threads = [threading.Thread(target=ask) for _ in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(made) == 1 and len(refused) == 15
+
+
+def test_a_refusal_before_signing_leaves_the_decision_its_receipt():
+    decision = decide(ttl=3600)
+    with pytest.raises(ReceiptRefused, match="in the future"):
+        make(decision, clock=Clock(NOW - 5))
+    assert len(make(decision)) == 193
+
+
+def test_a_signer_that_failed_may_have_signed_so_the_decision_is_used():
+    decision = decide()
+
+    def broken(data):
+        raise RuntimeError("the line dropped")
+
+    with pytest.raises(ReceiptRefused, match="signer failed"):
+        make(decision, sign=broken)
+    with pytest.raises(ReceiptRefused, match="already used"):
+        make(decision)
+
+
+def a_guard(**kw):
+    return DecisionGuard(reads, clock=Clock(NOW), **kw)
+
+
+def test_a_decision_that_opened_a_guard_gets_no_receipt_whatever_became_of_the_guard():
+    decision, guard, asked = decide(), a_guard(), []
+
+    def sign(data):
+        asked.append(data)
+        return signer()(data)
+
+    guard.authorize(decision)
+    for step in (lambda: None, lambda: guard(("doc-1", DIGEST)), guard.abort):
+        step()
+        with pytest.raises(ReceiptRefused, match="already used"):
+            make(decision, sign=sign)
+    assert asked == []
+
+
+def test_a_decision_that_got_a_receipt_opens_no_guard():
+    decision, guard = decide(), a_guard()
+    make(decision)
+    with pytest.raises(ValueError, match="been given a receipt"):
+        guard.authorize(decision)
+    assert not guard.authorized and guard(("doc-1", DIGEST)) is False
+
+
+def test_a_refusal_by_one_leaves_the_decision_for_the_other():
+    for_guard, for_receipt = decide(), decide()
+    with pytest.raises(ReceiptRefused, match="in the future"):
+        make(for_guard, clock=Clock(NOW - 5))
+    guard = a_guard()
+    guard.authorize(for_guard)
+    assert guard(("doc-1", DIGEST)) is True
+    with pytest.raises(ValueError, match="roster lacks"):
+        a_guard(expected_seats=("DGK:perimeter",)).authorize(for_receipt)
+    assert len(make(for_receipt)) == 193
+
+
+def test_guards_and_receipts_racing_for_one_decision_get_one_use_between_them():
+    decision, start, won = decide(), threading.Barrier(16), []
+
+    def use(n):
+        start.wait()
+        try:
+            if n % 2:
+                make(decision)
+            else:
+                a_guard().authorize(decision)
+            won.append(n)
+        except ValueError:  # ReceiptRefused is one
+            pass
+
+    threads = [threading.Thread(target=use, args=(n,)) for n in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(won) == 1

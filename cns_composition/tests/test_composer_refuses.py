@@ -14,18 +14,18 @@ from cns_composition.compose import Composer, SystemName
 @pytest.mark.parametrize("system", list(SystemName))
 def test_a_single_step_without_a_real_run_refuses(system):
     with pytest.raises(NotImplementedError):
-        Composer().run_cycle([system], {"repo": "r", "commit": "c"})
+        Composer(legacy=True).run_cycle([system], {"repo": "r", "commit": "c"})
 
 
 def test_a_ghost_tools_cycle_no_longer_passes_without_scanning():
-    composer = Composer()
+    composer = Composer(legacy=True)
     with pytest.raises(NotImplementedError):
         composer.run_cycle([SystemName.GHOST_TOOLS], {"repo": "r"})
     assert composer.steps == []
 
 
 def test_a_refusal_midway_leaves_no_placeholder_step_behind():
-    composer = Composer()
+    composer = Composer(legacy=True)
     with pytest.raises(NotImplementedError):
         composer.run_cycle([SystemName.SWIZZLE, SystemName.GHOST_TOOLS], {"repo": "r"})
     assert composer.steps == []

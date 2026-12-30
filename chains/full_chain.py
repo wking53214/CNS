@@ -23,14 +23,18 @@ from typing import Callable, List, Tuple
 from cns.gate import GateOutcome, subject_digest
 from cns_composition.repo_gates import Lazy
 from cns_composition.super_gate import Judged, SuperGate
-from dgk.cns_connector import HealthGate, PerimeterGate
+from dgk.cns_connector import REQUEST_SUBJECT, TELEMETRY_SUBJECT, HealthGate, PerimeterGate, request_digest, telemetry_digest
+from dit.cns_connector import DEFAULT_SUBJECT as DIT_SUBJECT
 from dit.cns_connector import CnsGate as DitGate
+from dit.cns_connector import payload_digest
 from dit.gates import GSA_V13_STACK, build_stack
 from dit.rules import default_rules
 from governance_gateway.cns_connector import CnsGate as GatewayGate
+from governance_gateway.cns_connector import artifact_digest, artifact_subject
 from governance_gateway.models import Artifact, Authority, EpistemicStatus, Scope
 from ure_engine import UREEngine
-from ure_engine.cns_connector import UREGate
+from ure_engine.cns_connector import SUBJECT as URE_SUBJECT
+from ure_engine.cns_connector import UREGate, assessment_digest
 
 PASS, RETRY, BREACH = GateOutcome.PASS, GateOutcome.RETRY, GateOutcome.TERMINAL_BREACH
 HEALTHY = {"latency": 120.0, "abort_rate": 0.01, "reentry_rate": 0.1, "load_depth": 200.0, "determinism_index": 0.99}
@@ -67,6 +71,23 @@ def reads_request(request: str) -> Judged:
 READERS = {"Governance_Gateway:governance_gateway": reads_door, "DGK:dgk.perimeter": reads_request}
 
 
+def binds_text(text: str) -> Tuple[str, str]:
+    return DIT_SUBJECT, payload_digest(text)
+
+
+#: What each seat's verdict must be bound to, worked out from the candidate with the digest function that seat's own
+#: repository exports. A PASS bound to anything else is a breach. Policy, like READERS: reviewed with it.
+BINDINGS = {
+    "Governance_Gateway:governance_gateway": lambda door: (artifact_subject(door), artifact_digest(door)),
+    "DGK:dgk.perimeter": lambda request: (REQUEST_SUBJECT, request_digest(request)),
+    "DGK:dgk.health": lambda telemetry: (TELEMETRY_SUBJECT, telemetry_digest(telemetry)),
+    "DIT:identity": binds_text,
+    "DIT:hedging": binds_text,
+    "DIT:causality": binds_text,
+    "URE:ure.assessment": lambda seen: (URE_SUBJECT, assessment_digest(seen)),
+}
+
+
 def artifact(text: str) -> Artifact:
     return Artifact.create(
         artifact_id="req-1", payload={"text": text}, provenance={"origin": "intake"},
@@ -96,7 +117,9 @@ def chain(door: Artifact, request: str, telemetry: dict, produced: str, load: Tu
     steps = [step for step in steps if f"{step[0]}:{step[1].name}" != drop]
     seats = [(repo, gate) for repo, gate, _ in steps]
     candidates = {f"{repo}:{gate.name}": candidate for repo, gate, candidate in steps if f"{repo}:{gate.name}" != leave_out}
-    return SuperGate(seats, required=REQUIRED_SEATS, same_subject=READERS).decide(candidates)
+    seated = {f"{repo}:{gate.name}" for repo, gate in seats}  # a dropped seat is refused as missing, not as a stray reader
+    return SuperGate(seats, required=REQUIRED_SEATS, same_subject=READERS,
+                     binding_of={seat: of for seat, of in BINDINGS.items() if seat in seated}).decide(candidates)
 
 
 def dropped_gate_is_refused() -> str:

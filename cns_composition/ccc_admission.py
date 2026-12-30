@@ -53,9 +53,9 @@ raises rather than return output the gate did not pass.
 
 CHECKING THE STAMP HERE, NOT ONLY IN THE STORE
 
-The caller hands the gate its lookup, so a stand-in that simply answers
-"held" was believed. Given `attestation_key`, the gate does not take "held" on
-the store's word: it asks the lookup for the stamps the handoff wrote on the
+The caller hands the gate its lookup, so "held" alone says nothing about who
+answered. Every way in therefore needs an `attestation_key`, with no default,
+and the gate does not take "held" on the store's word: it asks the lookup for the stamps the handoff wrote on the
 matching records (`stamps`, which `ccc.record_status.MachineRecords` shows) and
 checks one of them itself, with `handoff_stamp` and the caller's key. A store
 that cannot show a stamp that verifies is a TERMINAL_BREACH, whatever it
@@ -63,6 +63,11 @@ answered. `handoff_stamp` is CCC's `attest` formula; both repositories test
 against `contracts/handoff-stamp-vectors.json`, so neither can drift alone.
 Whoever holds the key can stamp; this proves the handoff (or a key holder)
 wrote the record, not that the text is true.
+
+A caller that means to take the store's word (a test, or a store it built
+itself in the same process) says so by name, by passing
+`ACCEPT_UNVERIFIED_RECORD_KEEPER` where the key goes. Nothing else turns the
+check off: None, or a setting nobody filled in, is refused.
 """
 
 from __future__ import annotations
@@ -72,11 +77,14 @@ import hmac
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Optional, Protocol, runtime_checkable
+from enum import Enum
+from typing import Protocol, Union, runtime_checkable
 
 from cns.gate import GateOutcome, GatePosition, GateResult, RetryKind, subject_digest
 
 __all__ = [
+    "ACCEPT_UNVERIFIED_RECORD_KEEPER",
+    "AttestationKey",
     "GATE_NAME",
     "SOURCE",
     "CccRecordGate",
@@ -84,6 +92,7 @@ __all__ = [
     "TriadOutput",
     "UnrecordedTriadOutput",
     "StampLookup",
+    "UnverifiedRecordKeeper",
     "admit",
     "handoff_stamp",
     "text_digest",
@@ -126,12 +135,25 @@ class StampLookup(Protocol):
     def stamps(self, source: str, candidate_id: str, text_digest: str) -> Sequence[str]: ...
 
 
+class UnverifiedRecordKeeper(Enum):
+    """The one value that turns the stamp check off. A type of its own, so no key and no unset setting is read as it."""
+
+    ACCEPT = "accept an unverified record keeper"
+
+
+#: Passed where the key goes, it takes the lookup's word for "held". For tests and stand-ins, never for production.
+ACCEPT_UNVERIFIED_RECORD_KEEPER = UnverifiedRecordKeeper.ACCEPT
+
+#: What every way in takes: the key the handoff stamps with, or the named opt-out.
+AttestationKey = Union[bytes, UnverifiedRecordKeeper]
+
 _MIN_KEY_BYTES = 16
 
 
 def _require_key(key: object) -> bytes:
     if not isinstance(key, (bytes, bytearray)) or len(key) < _MIN_KEY_BYTES:
-        raise ValueError(f"attestation_key must be at least {_MIN_KEY_BYTES} bytes")
+        raise ValueError(f"attestation_key must be at least {_MIN_KEY_BYTES} bytes (or, to take the record keeper's "
+                         "word on purpose, ACCEPT_UNVERIFIED_RECORD_KEEPER)")
     return bytes(key)
 
 
@@ -181,7 +203,7 @@ class CccRecordGate:
     name = GATE_NAME
     position = GatePosition.ALPHA
 
-    def __init__(self, lookup: RecordLookup, *, attestation_key: Optional[bytes] = None,
+    def __init__(self, lookup: RecordLookup, *, attestation_key: AttestationKey,
                  source: str = SOURCE) -> None:
         if not isinstance(source, str) or not source:
             raise ValueError("source must be a non-empty string")
@@ -191,14 +213,13 @@ class CccRecordGate:
                 "(ccc.record_status.MachineRecords); got "
                 f"{type(lookup).__name__}. Without CCC, Triad output is not used."
             )
-        if attestation_key is not None:
-            _require_key(attestation_key)
+        self._key = None if attestation_key is ACCEPT_UNVERIFIED_RECORD_KEEPER else _require_key(attestation_key)
+        if self._key is not None:
             if not isinstance(lookup, StampLookup):
                 raise TypeError(
                     "with an attestation_key, CccRecordGate needs a lookup that shows the handoff's stamps "
                     f"(ccc.record_status.MachineRecords.stamps); {type(lookup).__name__} does not")
         self._lookup = lookup
-        self._key = attestation_key
         self._source = source
 
     def check(self, candidate: object) -> GateResult:
@@ -242,9 +263,9 @@ class CccRecordGate:
         return any(isinstance(stamp, str) and hmac.compare_digest(stamp, expected) for stamp in shown)
 
 
-def admit(output: TriadOutput, lookup: RecordLookup, *, attestation_key: Optional[bytes] = None) -> TriadOutput:
-    """The door. Returns `output` only if CCC holds it (and, with a key, shows a stamp that verifies); raises
-    otherwise."""
+def admit(output: TriadOutput, lookup: RecordLookup, *, attestation_key: AttestationKey) -> TriadOutput:
+    """The door. Returns `output` only if CCC holds it and shows a stamp that verifies under the key (see
+    `AttestationKey` for the named opt-out); raises otherwise."""
     result = CccRecordGate(lookup, attestation_key=attestation_key).check(output)
     if result.outcome is not GateOutcome.PASS:
         raise UnrecordedTriadOutput(result)

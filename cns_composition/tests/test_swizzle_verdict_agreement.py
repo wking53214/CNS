@@ -20,7 +20,7 @@ from cns_composition.herald_passthrough import translate_swizzle_to_canonical
 def legacy_composer():
     """Construct the retired composer while explicitly asserting its warning."""
     with pytest.warns(DeprecationWarning, match="SuperGate"):
-        return LibraryComposer()
+        return LibraryComposer(legacy=True)
 
 
 SWIZZLES_OWN_TABLE = {
@@ -48,7 +48,7 @@ def test_the_library_composer_agrees_with_swizzle(verdict, expected):
 @pytest.mark.parametrize("verdict,expected", sorted(SWIZZLES_OWN_TABLE.items()))
 def test_the_single_composer_agrees_with_swizzle(verdict, expected):
     step = SingleStep(system=SystemName.SWIZZLE, output_outcome=verdict)
-    assert Composer()._canonicalize_final_outcome(step) is expected
+    assert Composer(legacy=True)._canonicalize_final_outcome(step) is expected
 
 
 def test_unsummoned_is_never_a_breach_in_any_table():

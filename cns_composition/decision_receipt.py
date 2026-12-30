@@ -32,18 +32,25 @@ THE FORMAT (version 1, 193 bytes, fixed length, nothing optional)
 WHAT IT REFUSES, and why
 
   A value that is not a `Decision`; a decision this process did not issue (copied, hand built or edited after issue: `issued`);
-  one that is not `allowed`; one made for a context (the issuer's root recompute has no context entry yet, so its receipt would be
-  refused as a root mismatch even though the decision is genuine; refusing here says so honestly); one whose subject digest is not
+  one that is not `allowed`; one whose roster was built with `strict_binding=False` (its verdicts were not checked against what
+  their seats were handed, and the receipt has no field to say so); one made for a context (the issuer's root recompute has no context entry yet, so its receipt would be
+  refused as a root mismatch even though the decision is genuine; refusing here says so honestly); one that lists
+  `CNS:same_subject` but records no agreed subject (the comparison that seat names did not run); one whose subject digest is not
   64 lowercase hex characters, or whose verdicts do not all bind one subject digest (when the roster recorded no subject); one with
   no expiry (a receipt must have an end); one already expired or issued after now; a `receipt_life_s` that is not a sane number
-  of seconds; a signer that fails or returns anything but 64 bytes.
+  of seconds; a decision already used, by a receipt or by a guard; a signer that fails or returns anything but 64 bytes.
+
+ONE USE PER DECISION. A decision gets one receipt or opens one `DecisionGuard`, never both and never two of either, for the life
+of the process that issued it. Something that needs both needs two decisions. The decision is marked just before the signer is asked, under a lock, so two callers racing for it cannot both
+be signed for. None of the refusals above marks it, but a signer that fails does: it may have signed before it failed, so the
+answer is a new decision and not a second try. The mark is the guard's own (`decision_guard.spend`), so the two share one list.
 
 TIME. The receipt is stamped when it is made, not when the decision was: the statement is "CNS says so now". It ends at the
 earlier of the decision's own expiry and `receipt_life_s` after now, both rounded DOWN to a millisecond, so a receipt never claims
 a millisecond the decision did not have. `receipt_life_s` has no default; the caller chooses it, and should keep it under the
 verifier's maximum (minutes).
 
-WHAT IT DOES NOT DO. A compromised signer signs anything. A receipt can back several requests inside its life (the issuer's caps
+WHAT IT DOES NOT DO. A compromised signer signs anything. One receipt can still back several requests inside its life (the issuer's caps
 bound that). It does not check its own signature; the issuer's verifier is the judge, and the tests check it with a real one.
 """
 
@@ -55,7 +62,8 @@ import secrets
 import time
 from typing import Callable, Optional
 
-from cns_composition.super_gate import Decision
+from cns_composition.decision_guard import spend
+from cns_composition.super_gate import SUBJECT_SEAT, Decision
 
 __all__ = ["RECEIPT_DOMAIN", "RECEIPT_VERSION", "RECEIPT_LEN", "ReceiptRefused", "build_receipt", "encode", "key_id_of",
            "signed_bytes"]
@@ -166,8 +174,13 @@ def build_receipt(decision: Decision, sign: Callable[[bytes], bytes], key_id: by
         raise ReceiptRefused("this decision was not issued by this process, or was edited after issue")
     if not decision.allowed:
         raise ReceiptRefused("this decision is not allowed")
+    if not decision.strict_binding:  # the receipt has no field for it, so its reader could not tell
+        raise ReceiptRefused("this decision's roster did not check each verdict against its own candidate "
+                             "(strict_binding=False)")
     if decision.context_digest:
         raise ReceiptRefused("this decision was made for a context; receipts for those are not supported yet")
+    if SUBJECT_SEAT in decision.seats and decision.subject is None:
+        raise ReceiptRefused(f"this decision lists {SUBJECT_SEAT} but records no agreed subject")
     if decision.expires_at is None:
         raise ReceiptRefused("this decision has no expiry, and a receipt must have an end")
     subject = _hex32(_subject_digest(decision), "subject digest")
@@ -187,6 +200,8 @@ def build_receipt(decision: Decision, sign: Callable[[bytes], bytes], key_id: by
     if not 0 <= issued_ms < expires_ms < _U63:
         raise ReceiptRefused("the receipt would have no life left")
 
+    if not spend(decision.nonce):
+        raise ReceiptRefused("this decision was already used, by a receipt or by a guard; one decision opens one action")
     region = signed_bytes(bytes(key_id), subject, root, issued_ms, expires_ms, bytes(nonce))
     try:
         signature = sign(region)

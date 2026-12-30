@@ -50,11 +50,17 @@ def keys_for(*names):
     return {table[n]: DOC for n in names}
 
 
+def bindings(*keys):
+    """What a Seat with each of these names binds its verdict to: a reader for every seat, as a strict roster needs."""
+    return {key: (lambda candidate, name=key.split(":")[1]: (name, subject_digest({"candidate": list(candidate)})))
+            for key in keys}
+
+
 def gate_for(*names, required=None, **kw):
     """A SuperGate over the named seats. `required` defaults to the seats themselves, which is the weak setup."""
     seats = seats_for(*names)
     return SuperGate(seats, required=required if required is not None else tuple(keys_for(*names)),
-                     same_subject={k: read for k in keys_for(*names)}, **kw)
+                     same_subject={k: read for k in keys_for(*names)}, binding_of=bindings(*keys_for(*names)), **kw)
 
 
 def full(**kw):
@@ -94,8 +100,8 @@ def test_an_empty_roster_and_an_empty_required_list_are_each_refused():
 
 
 def test_reordering_the_seats_keeps_every_gate_and_moves_the_root():
-    one = SuperGate(seats_for("door", "perimeter", "judge"), required=EXPECTED)
-    two = SuperGate(seats_for("perimeter", "door", "judge"), required=EXPECTED)
+    one = SuperGate(seats_for("door", "perimeter", "judge"), required=EXPECTED, binding_of=bindings(*EXPECTED))
+    two = SuperGate(seats_for("perimeter", "door", "judge"), required=EXPECTED, binding_of=bindings(*EXPECTED))
     d1, d2 = one.decide(keys_for("door", "perimeter", "judge")), two.decide(keys_for("door", "perimeter", "judge"))
     assert d1.allowed and d2.allowed
     assert set(d1.seats) == set(d2.seats) and d1.seats != d2.seats
@@ -104,7 +110,7 @@ def test_reordering_the_seats_keeps_every_gate_and_moves_the_root():
 
 def test_the_required_list_and_seat_list_handed_in_cannot_be_edited_into_a_weaker_roster_afterwards():
     seats, required = seats_for("door", "perimeter", "judge"), list(EXPECTED)
-    gate = SuperGate(seats, required=required)
+    gate = SuperGate(seats, required=required, binding_of=bindings(*EXPECTED))
     seats.pop(1)
     required.pop(1)
     decision = gate.decide(keys_for("door", "perimeter", "judge"))
@@ -196,7 +202,8 @@ def test_an_untouched_issued_decision_is_still_allowed_with_a_verdict_per_seat()
 
 def partial():
     seats = seats_for("door", "perimeter")
-    gate = SuperGate(seats, required=("Governance_Gateway:door", "DGK:perimeter"), require_complete=False)
+    gate = SuperGate(seats, required=("Governance_Gateway:door", "DGK:perimeter"), require_complete=False,
+                     binding_of=bindings("Governance_Gateway:door", "DGK:perimeter"))
     return gate.decide(keys_for("door", "perimeter"))
 
 
@@ -313,12 +320,12 @@ def test_GAP_a_lenient_gate_under_a_required_name_is_a_full_roster_because_a_ros
 
         def check(self, candidate):
             return GateResult(gate=self.name, position=self.position, outcome=PASS, reason="always",
-                              subject=self.name, subject_digest=subject_digest({"k": "constant"}))
+                              subject=self.name, subject_digest=subject_digest({"candidate": list(candidate)}))
 
     swapped = [("Governance_Gateway", Lenient("door", A)), ("DGK", Lenient("perimeter", A)),
                ("DIT", Lenient("judge", OM))]
     decision = SuperGate(swapped, required=EXPECTED + ("CNS:same_subject",),
-                         same_subject={k: read for k in EXPECTED}).decide(keys_for("door", "perimeter", "judge"))
+                         same_subject={k: read for k in EXPECTED}, binding_of=bindings(*EXPECTED)).decide(keys_for("door", "perimeter", "judge"))
     assert decision.allowed and decision.issued
     guard = DecisionGuard(read, expected_seats=EXPECTED)
     guard.authorize(decision)

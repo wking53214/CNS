@@ -7,7 +7,7 @@ from cns.gate import GateOutcome, GatePosition
 
 from cns_composition.decision_guard import DecisionGuard
 from cns_composition.super_gate import Judged, SuperGate
-from cns_composition.tests.test_super_gate import FakeGate, reads, roster
+from cns_composition.tests.test_super_gate import FakeGate, bindings, reads, roster
 
 A, OM = GatePosition.ALPHA, GatePosition.OMEGA
 DOOR, JUDGE = "Governance_Gateway:door", "DIT:judge"
@@ -19,7 +19,7 @@ def decision(door=GateOutcome.PASS, same=True):
     seats = [("Governance_Gateway", gate), ("DIT", judge)]
     given = {DOOR: ("doc-1", "abc"), JUDGE: ("doc-1", "abc" if same else "other")}
     return SuperGate(seats, required=(DOOR, JUDGE, "CNS:same_subject"),
-                     same_subject={DOOR: reads, JUDGE: reads}).decide(given)
+                     same_subject={DOOR: reads, JUDGE: reads}, binding_of=bindings(DOOR, JUDGE)).decide(given)
 
 
 def guard():
@@ -169,7 +169,7 @@ def timed_decision(clock, ttl=None, door=GateOutcome.PASS):
     seats = [("Governance_Gateway", gate), ("DIT", judge)]
     given = {DOOR: ("doc-1", "abc"), JUDGE: ("doc-1", "abc")}
     return SuperGate(seats, required=(DOOR, JUDGE, "CNS:same_subject"), same_subject={DOOR: reads, JUDGE: reads},
-                     clock=clock).decide(given, ttl=ttl)
+                     binding_of=bindings(DOOR, JUDGE), clock=clock).decide(given, ttl=ttl)
 
 
 def test_one_approval_opens_exactly_one_of_five_fresh_guards():
@@ -272,7 +272,7 @@ def test_a_ttl_that_is_not_a_positive_number_is_refused_before_any_gate_runs(ttl
     gate = FakeGate("door", A)
     seats = [("Governance_Gateway", gate), ("DIT", FakeGate("judge", OM))]
     with pytest.raises(ValueError, match="ttl"):
-        SuperGate(seats, required=(DOOR, JUDGE)).decide({DOOR: "a", JUDGE: "b"}, ttl=ttl)
+        SuperGate(seats, required=(DOOR, JUDGE), binding_of=bindings(DOOR, JUDGE)).decide({DOOR: "a", JUDGE: "b"}, ttl=ttl)
     assert gate.seen == []
 
 
@@ -349,7 +349,8 @@ def test_a_seat_that_is_not_on_the_roster_cannot_authorize_and_spends_nothing():
 def test_a_gate_name_two_seats_share_leaves_no_one_verdict_to_bind_to():
     seats = [("Governance_Gateway", FakeGate("door", A)), ("DIT", FakeGate("door", OM))]
     keys = ("Governance_Gateway:door", "DIT:door")
-    decided = SuperGate(seats, required=(*keys, "CNS:same_subject"), same_subject={k: reads for k in keys}).decide(
+    decided = SuperGate(seats, required=(*keys, "CNS:same_subject"), same_subject={k: reads for k in keys},
+                        binding_of=bindings(*keys)).decide(
         {k: ("doc-1", "abc") for k in keys})
     assert decided.allowed
     with pytest.raises(ValueError, match="2 verdicts named door"):
@@ -391,7 +392,8 @@ def test_a_decision_from_a_roster_missing_a_required_seat_cannot_authorize_and_s
 
 def test_a_short_roster_that_passes_anything_cannot_open_a_guard_that_requires_the_real_roster():
     weak = SuperGate([("Governance_Gateway", FakeGate("a", A)), ("DIT", FakeGate("o", OM))],
-                     required=("Governance_Gateway:a",), same_subject={"Governance_Gateway:a": reads, "DIT:o": reads})
+                     required=("Governance_Gateway:a",), same_subject={"Governance_Gateway:a": reads, "DIT:o": reads},
+                     binding_of=bindings("Governance_Gateway:a", "DIT:o"))
     decided = weak.decide({"Governance_Gateway:a": ("doc-1", "abc"), "DIT:o": ("doc-1", "abc")})
     assert decided.allowed and decided.issued
     with pytest.raises(ValueError, match="roster lacks"):
