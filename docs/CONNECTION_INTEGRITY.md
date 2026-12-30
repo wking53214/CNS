@@ -69,8 +69,9 @@ a decision that is complete for the smaller roster. So the roster is established
    roster lacks a seat is refused, naming it, and is not spent. Seats beyond the list never weaken a decision.
 3. What a decision is for goes in `decide(..., context={"action": ..., "tenant": ..., "policy": ...})` and
    `DecisionGuard(..., expected_context=...)`. CNS does not interpret the context, it binds it.
-4. `strict_binding=True` with a `binding_of` reader per seat makes the roster check each PASS against the candidate its
-   own seat was handed; `DecisionGuard(..., require_strict_binding=True)` insists the decision came from one.
+4. The roster checks each PASS against the candidate its own seat was handed, with a `binding_of` reader per seat, and
+   the guard insists the decision came from such a roster. Both are the default since 5.0.0 (`strict_binding`,
+   `require_strict_binding`); either is turned off only by passing `False`.
 
 A guard with no `expected_seats` accepts any roster its issuer chose. That is the default because adding a required
 argument would break every existing caller; `guard.expected_seats is None` lets a test assert it was set.

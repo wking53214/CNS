@@ -505,7 +505,7 @@ written against `cns.gate`, so the purity test would reject it inside the packag
 | package | modules | role |
 |---|---|---|
 | `cns_composition` | `compose`, `compose_library`, `adapters`, `herald_passthrough` | orchestrators, adapters and outcome translation over `cns.gate`; tests in `cns_composition/tests`. The SWIZZLE and ghost_tools adapters run nothing of their own: they take the real run as a function from the caller and refuse without one |
-| `cns_composition` | `ccc_admission` | rule 2 of the Triad governance design, no CCC record, no use: the door Triad output passes through. CNS asks CCC through a one-method lookup CCC supplies (`ccc.record_status.MachineRecords`) and refuses anything CCC does not hold with exactly that text. Without an `attestation_key` it believes whatever lookup it is handed; with one, a record also needs a stamp written under that key |
+| `cns_composition` | `ccc_admission` | rule 2 of the Triad governance design, no CCC record, no use: the door Triad output passes through. CNS asks CCC through a one-method lookup CCC supplies (`ccc.record_status.MachineRecords`) and refuses anything CCC does not hold with exactly that text. Every way in needs an `attestation_key`, and a record then also needs a stamp written under that key; a caller that means to take the lookup's word passes `ACCEPT_UNVERIFIED_RECORD_KEEPER` by name, and the receipt says so |
 | `cns_composition` | `resubmission` | makes RETRY mean "come back changed": an ALPHA gate that passes first and changed submissions, allows an unchanged resubmission up to a cap (default 3 in a row) and refuses it after, and refuses a return to an earlier version as oscillation. Ported from innovation_os `retry_guard` |
 | `cns_composition` | `gate_chain` | runs the gates the repositories ship (ghost_tools, SWIZZLE, ASSAY, the Judge, and any object with a `name`, a `position` and a `check`) on real candidates and resolves them with `cns.gate.resolve`. Every ALPHA gate runs, OMEGA runs only if they all passed, a gate that raises or answers at the wrong end is a recorded breach, a misplaced gate is refused before anything runs. `LibraryComposer` is not used because it canonicalizes only the last step. CNS imports no repository |
 
@@ -589,12 +589,13 @@ The readers are policy: write them beside the required roster. The check
 compares what the readers say, so it is only as honest as they are.
 `chains/evidence_spine.py` uses it across HERALD, the kernel, the gateway and CCC.
 
-This compares what the seats were handed, not what each approval is stamped with. The roster checks that every PASS is
-bound to the candidate its own seat was handed only when it is built with `strict_binding=True` and a `binding_of`
-reader for each seat. That is off unless you ask for it: without it, no approval is compared with its candidate. Turn
-it on, and give the guard `require_strict_binding=True` so that it refuses a decision made without it. A `binding_of`
-reader has to compute its answer from the candidate's content; one that returns a fixed label checks nothing. A signed
-receipt does not say whether strict binding was on.
+This compares what the seats were handed, not what each approval is stamped with. That is strict binding, on by default
+since 5.0.0: every seat needs a `binding_of` reader, and a PASS bound to anything but the candidate its own seat was
+handed is a refusal. A roster without a reader for each seat is not built. A builder can opt out with
+`strict_binding=False`; a guard refuses a decision made that way unless it was built with
+`require_strict_binding=False`, and no receipt is made for one, so a signed receipt means strict binding was on. A
+`binding_of` reader has to compute its answer from the candidate's content; one that returns a fixed label checks
+nothing, and CNS cannot tell. Use the digest function the seat's own repository exports, as `chains/full_chain.py` does.
 
 The spine also builds CCC with a guard as its `write_permission`, so a direct `ingest` after a roster "no" is
 refused and an approved decision opens it once, for the one document it judged. The doors that create a conclusion,
@@ -627,10 +628,10 @@ Reading the same document is not the same as being the same object, so a guard c
 spent on another with the same source and text. Use the digest function the seat's own repository exports as
 `binding_of`, and pass `expected_seats` so a decision from a roster that lacks the seats you require, such as a short
 roster of gates that pass anything, cannot open it. `expected_seats` checks seat names, not what stands behind a
-name. One use means one yes: the guard answers under a lock. That covers
-guards in this process, not receipts: `build_receipt` (below) does not look at
-whether a decision was spent, and the limit on receipts sits with the issuer
-that reads them. A guard protects
+name. One use means one yes: the guard answers under a lock. A decision
+also gets one receipt (`build_receipt`, below). The two are counted apart: a
+decision that opened a guard can still get its one receipt. How often one
+receipt is honoured is up to the issuer that reads it. A guard protects
 the kernels built with it. A roster can insist on that: seat the kernel's root
 gate with `require_guard=True` and a kernel built without a guard gets no
 approval. Add `require_evidence_guard=True` and a kernel whose registry takes evidence
@@ -639,7 +640,8 @@ still not stopped.
 
 A decision's proof is an HMAC under a key that never leaves the process, so another process cannot check it.
 `cns_composition.decision_receipt.build_receipt(decision, sign, key_id, receipt_life_s=...)` is how a decision crosses that
-line: for a decision this process issued, that is allowed, has an expiry and was not made for a context, it writes a
+line: for a decision this process issued, that is allowed, came from a roster with strict binding, has an expiry, was not made for
+a context and has had no receipt yet, it writes a
 193-byte statement (CNS decided this root about this subject, between these two times) and has the caller's `sign` function
 sign it. STACK-Kernel's issuer (`CnsReceiptVerifier`) checks the receipt before it signs a capability. CNS holds no key and
 imports no crypto library for this: the signer, its key (a different one from the issuer's) and its custody are the
@@ -763,7 +765,9 @@ perception), `v1.0.0`, `v1.4.0` (adds `cns.gate`; the composition layer
 moved out of the package to `cns_composition`), `v1.5.0` (adds `cns.stack`
 and the circuit's manifest in `contracts/`), `v1.5.1` (an oddity: it points at a commit older than `v1.5.0` whose
 package says 1.4.0, so pinning it installs 1.4.0; it is left where it is and recorded so, see `CHANGELOG.md`), `v1.6.0` (adds `cns.run`, the run record contract), `v1.7.0` (adds the seat contract: `cns.seat`, `cns.defect`, `cns.epistemic`, `cns.suite`), `v1.8.0` (adds `cns.attack` and `cns.finding`, the SWIZZLE attack row and the Ghost finding row), `v1.9.0` (adds `cns.assay`, the ASSAY answer-key summary row), `v2.0.0` (the breaking `StackPin` change and the run-record additions; see `CHANGELOG.md`), `v2.1.0` (the three optional fields `Evidence.ghost_severity`, `RunRecord.claim` and `RunRecord.evidence`), `v2.2.0` (the decision guard: `DecisionGuard`, `same_subject`, `Decision.subject` and the issuance proof; see `CHANGELOG.md`). `v2.3.0` (the evidence spine's fifth hop, CCC's write permission and the evidence guard, `SuperGate` binding and decision expiry; see `CHANGELOG.md`). `v2.4.0` (the strict decision-spine check, roster and context pins on `DecisionGuard`, `consumers.drift(expect=)`, and the `resolve` and `subject_digest` refusals; see `CHANGELOG.md`). `v3.0.0` (`subject_digest` refuses subclasses of `str`, `int`, `float`, `dict`, `list` and `tuple`, and the decision-spine check is hardened; see `CHANGELOG.md`). `v4.0.0` (the decision-spine capability build and its reviews, a major version because `subject_digest` now refuses input it used to digest; see `CHANGELOG.md`). `v4.1.0` (the keyword-only `source` on the CCC record gate and the admission functions, so a source other than the Triad can be admitted; see `CHANGELOG.md`). `v4.2.0` (the optional `Evidence.edit_sources`, where each listed edit came from; see `CHANGELOG.md`). `v4.3.0` (the inspection result contract: `cns.inspection` and `cns_composition.inspection_result`; see `CHANGELOG.md`). `v4.4.0` (the optional `Evidence.claim_test`, the result of a claim test the claimant named; see `CHANGELOG.md`). `v4.5.1` (decision receipts, `cns_composition.decision_receipt`, and the pin tools, with no change to the shapes in `cns`; see `CHANGELOG.md`). A raw commit SHA still
-works, but a tag says which contract you are joining on. The newest tag, `v4.5.1`, is the release a consumer pins; what 4.5.1 adds is in
+works, but a tag says which contract you are joining on. The newest tag, `v4.5.1`, is the release a consumer pins; this tree declares
+5.0.0, which is not tagged yet: it is a breaking release, its entry in `CHANGELOG.md` says what changes and
+`docs/migrations/5.0.0.md` what each consumer does. What 4.5.1 adds is in
 the `[4.5.1]` entry of `CHANGELOG.md`, what 4.4.0 adds is in the `[4.4.0]` entry, what 4.3.0 adds is in the `[4.3.0]` entry, what 4.2.0 adds is in the `[4.2.0]` entry, what 4.1.0 adds is in the `[4.1.0]` entry, what 4.0.0 adds is in the `[4.0.0]` entry, what 3.0.0 adds is in `CHANGELOG.md`, and
 `docs/migrations/2.0.0.md` says what each consumer does about 2.0.0.
 

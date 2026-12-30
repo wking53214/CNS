@@ -15,6 +15,29 @@ different code. This file on `main` says what is true now, and so does the GitHu
 one; the text for every tag is kept in `docs/releases/`. A heading's date is the day the tag was made; where the tagged commit is older, the
 entry says so.
 
+## [5.0.0] - not yet tagged
+
+Breaking. The checks a caller had to ask for are what it gets, and the weaker mode has to be chosen by name. It also contains steps 1 to 3 of the same work under [Unreleased]. The shapes in `cns/` are unchanged except `__version__`. What each consumer does: `docs/migrations/5.0.0.md`.
+
+### Breaking
+
+- Step 4 (strict binding by default): `SuperGate(strict_binding=)` and `DecisionGuard(require_strict_binding=)` default to True and take only True or False. Every seat needs a `binding_of` reader or the roster is refused, naming the seats; a missing required seat is still the refusal reported first. `build_receipt` refuses a decision whose roster was built with `strict_binding=False`, so a receipt means every verdict was checked against its own candidate. `chains/full_chain.py` and `chains/ecology_answer.py` gained their readers, made from the digest functions the repositories export; `chains/evidence_spine.py` already had them.
+- Step 5 (the CCC door needs a key): `attestation_key` has no default on `CccRecordGate`, `admit`, `GuardedCccRecordGate`, `guarded_admit`, `admit_candidates`, `admit_with_receipts`, `recheck` and `use`. `ACCEPT_UNVERIFIED_RECORD_KEEPER`, a value of its own type, takes the record keeper's word on purpose; None and unset settings are a ValueError. `AdmissionReceipt.attested` says which it was.
+- Step 6 (the retired composers): `LibraryComposer()` and `Composer()` raise a RuntimeError that names `SuperGate`, unless the caller passes `legacy=True`. Both modules stay importable.
+- Step 7 (one receipt per decision): `build_receipt` refuses a second receipt for a decision. The decision is marked under a lock just before the signer is asked, so a refusal before that does not use it and a signer that fails does. What a `DecisionGuard` did with the decision is counted apart.
+
+### Pre-existing tests edited, by step
+
+- Step 4, a reader for every seat, or the opt-out by name, and no assertion changed: `test_super_gate`, `test_decision_guard`, `test_decision_receipt`, `test_gate_types`, `test_roster_enforcement`, `test_decision_evidence_binding`, `test_chain_fail_closed`. In `test_roster_enforcement` the lenient gate of the recorded roster gap now binds the candidate it was handed, so the gap is still shown under the new default.
+- Step 5, the opt-out by name, and no assertion changed: `test_ccc_admission`, `test_ccc_admission_source`, `test_ccc_admission_stamp`, `test_guarded_admission`, `test_guarded_admission_source`, `test_triad_admission`, `test_admission_receipts`, `test_admission_receipts_source`.
+- Step 6, the switch: `test_composer_refuses`, `test_ghost_status_agreement`, `test_library_composition`, `test_swizzle_verdict_agreement`, `test_adapters_runner`. In `test_library_composer_retired`, "building one warns" became "building one is refused", with the warning kept under the switch.
+- Step 7: in `test_decision_receipt`, the test that every receipt has its own nonce takes each receipt from a fresh decision.
+- Step 8 (version and docs): `tests/public_shape.json` records the new version and nothing else.
+
+### Checked
+
+- The chains `full_chain.py`, `evidence_spine.py` and `uai_to_ccc.py` were run against the sibling repositories before and after step 4 with identical output. `ecology_answer.py` was run only in part (its DIT roster), because Ecology_reborn is private; the `chains` workflow runs it whole. `spine_run.py` uses none of the changed calls and was not run here.
+
 ## [4.5.1] - 2026-12-20
 
 Decision receipts and the pin tools. Tagged `v4.5.1` at `37e336a` on 2026-12-20; the tagged commit, the merge of #222, is from 2026-12-18. It contains the entries under [Unreleased].

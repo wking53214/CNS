@@ -7,8 +7,9 @@
 > core chain is now SWIZZLE, ghost_tools and WIZZLE, with no core translation
 > rules. See `docs/history/LIBRARY_COMPOSITION_GUIDE.md` for the current shape.
 >
-> **Note (November 2026):** `LibraryComposer` is retired (CNS-011). Building one warns and points to
-> `SuperGate` over `gate_chain.run_chain`, which is the composition path now. The phase plans and next
+> **Note (November 2026):** `LibraryComposer` is retired (CNS-011). Building one is refused since 5.0.0
+> (unless the caller passes `legacy=True`) and the refusal points to `SuperGate` over `gate_chain.run_chain`, which is the
+> composition path now. The same holds for `Composer`. The phase plans and next
 > steps below describe the retired API and are kept as history. The translation-rule function named in
 > section 3 registers no rules.
 
@@ -203,7 +204,7 @@ assert trace.steps[0].subject_hash != trace2.steps[0].subject_hash
 ```
 
 **Property**: the trace records which content it was run for. `LibraryComposer` does not compare that digest with what a
-verdict was given for, so it does not prevent reuse. `SuperGate` with `strict_binding=True` does.
+verdict was given for, so it does not prevent reuse. `SuperGate` does, unless it is built with `strict_binding=False`.
 
 ## Convergence Semantics
 
