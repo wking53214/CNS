@@ -768,18 +768,17 @@ def GAP_a_decisions_narrative_forged_by_someone_who_recomputes_the_content_finge
     return check(p)
 
 
-def GAP_a_decision_cites_a_lock_that_is_closed() -> List[str]:
-    """KNOWN GAP, stated as a fact. A Decision keeps the union of the locks its rule cited, not which the rule required
-    open and which closed, so an ESCALATE that cites sepsis_lock passes while zeta's bound content says it is closed.
-    (The forger recomputes beta's public, keyless fingerprints, decision_fingerprint and content_fingerprint.) No problem
-    is found. Recording the partition is a native Beta change that has not been made."""
-    p = stages(WELL)
+def _a_forged_decision(vitals=WELL, **changes) -> Dict[str, Any]:
+    """A run whose Decision a forger rewrote, recomputing beta's public, keyless fingerprints, and recorded in a new
+    ledger: every digest and the receipt hold together. By default it escalates on sepsis_lock while zeta says closed."""
+    p = stages(vitals)
     d = p["decision"]
-    edited = dataclasses.replace(
-        d, decision="ESCALATE", decision_id="escalate_sepsis", triggered_by_locks=("sepsis_lock",),
-        decision_fingerprint=decision_fingerprint({
-            "entity_id": d.entity_id, "decision_id": "escalate_sepsis", "decision": "ESCALATE",
-            "triggered_by_locks": ["sepsis_lock"], "triggered_by_keys": list(d.triggered_by_keys)}))
+    fields = dict(decision="ESCALATE", decision_id="escalate_sepsis", triggered_by_locks=("sepsis_lock",))
+    fields.update(changes)
+    edited = dataclasses.replace(d, **fields)
+    edited = dataclasses.replace(edited, decision_fingerprint=decision_fingerprint({
+        "entity_id": d.entity_id, "decision_id": edited.decision_id, "decision": edited.decision,
+        "triggered_by_locks": list(edited.triggered_by_locks), "triggered_by_keys": list(edited.triggered_by_keys)}))
     forged = dataclasses.replace(edited, content_fingerprint=content_fingerprint(edited))
     ledger = DecisionLedger(require_context=True)
     entry = ledger.append(forged, context=CTX)
@@ -787,7 +786,74 @@ def GAP_a_decision_cites_a_lock_that_is_closed() -> List[str]:
     p["beta"] = beta_cns.decision_content(
         forged, context=CTX, keyset_digest=p["da"], lock_result_digests=p["beta"]["lock_result_digests"])
     p["delta"] = delta_cns.entry_content(entry, context=CTX, decision_digest=subject_digest(p["beta"]))
-    return check(p)
+    return p
+
+
+def GAP_a_decision_cites_a_lock_that_is_closed() -> List[str]:
+    """KNOWN GAP when the verifier supplies no rules, stated as a fact. A Decision keeps the union of the locks its rule
+    cited, not which the rule required open and which closed, so an ESCALATE that cites sepsis_lock passes while zeta's
+    bound content says it is closed. The `rules:` scenarios close it for a verifier that holds the rules."""
+    return check(_a_forged_decision())
+
+
+# --- rules: the verifier holds its own copy of the decision rules and holds the Decision to the one it names ----------
+
+
+def verifier_rules() -> Callable[[str], Dict[str, Any]]:
+    """The rule source a verifier builds from the rules IT trusts (a fresh registry, not the producer's engine)."""
+    registry = build()[1].rules
+
+    def rule(decision_id: str) -> Dict[str, Any]:
+        r = registry.get(decision_id)
+        return {"decision": r.decision, "open_locks": list(r.open_locks), "closed_locks": list(r.closed_locks)}
+
+    return rule
+
+
+def check_with_rules(p, **kwargs) -> List[str]:
+    receipt, refusal = chain_receipt(p)
+    found = strict_problems(p["alpha"], p["zeta"], p["beta"], p["delta"], chain=receipt,
+                            keyset_fingerprint_of=zeta_keyset_fingerprint, **kwargs)
+    return found + ([f"delta issued no verification receipt: {refusal}"] if refusal else [])
+
+
+def honest_runs_pass_with_the_verifiers_rules() -> List[str]:
+    """Runs that open the sepsis rule and the all-closed rule both pass, and a root says a rule was supplied."""
+    out: List[str] = []
+    for vitals in (SICK, WELL):
+        p = stages(vitals)
+        out += check_with_rules(p, decision_rule=verifier_rules(), require_decision_rule=True)
+        receipt, _ = chain_receipt(p)
+        args = (p["alpha"], p["zeta"], p["beta"], p["delta"])
+        if strict_root(*args, chain=receipt) == strict_root(*args, chain=receipt, decision_rule=verifier_rules()):
+            out.append("a root issued with the rules is the same as one issued without them")
+    return out
+
+
+def a_closed_lock_is_refused_by_a_verifier_that_holds_the_rules() -> List[str]:
+    return check_with_rules(_a_forged_decision(), decision_rule=verifier_rules())
+
+
+def a_verdict_that_is_not_its_rules_is_refused() -> List[str]:
+    p = stages(SICK)
+    d = p["decision"]
+    forged = _a_forged_decision(SICK, decision="DISCHARGE_SAFE", decision_id=d.decision_id,
+                                triggered_by_locks=d.triggered_by_locks)
+    return check_with_rules(forged, decision_rule=verifier_rules())
+
+
+def a_decision_that_leaves_out_a_lock_its_rule_requires_is_refused() -> List[str]:
+    forged = _a_forged_decision(WELL, decision="DISCHARGE_SAFE", decision_id="discharge_safe",
+                                triggered_by_locks=("sepsis_lock",), triggered_by_keys=())
+    return check_with_rules(forged, decision_rule=verifier_rules())
+
+
+def a_rule_the_verifier_does_not_hold_is_refused() -> List[str]:
+    return check_with_rules(_a_forged_decision(SICK, decision_id="invented_rule"), decision_rule=verifier_rules())
+
+
+def a_required_rule_source_that_is_missing() -> List[str]:
+    return check_with_rules(stages(SICK), require_decision_rule=True)
 
 
 def a_legacy_decision_with_no_content_fingerprint_is_refused_by_the_strict_check() -> List[str]:
@@ -3646,6 +3712,19 @@ SCENARIOS: List[Tuple[str, Callable[[], List[str]], Expect]] = [
     ("strict: a required verifier that is missing is a named problem", a_required_verifier_that_is_missing,
      Expect("problems", required=("no keyset_fingerprint_of was supplied, and require_keyset_verifier is set",))),
     ("strict: an honest run with a required verifier", an_honest_run_with_a_required_verifier, CLEAN),
+    ("rules: honest runs pass with the verifier's own decision rules", honest_runs_pass_with_the_verifiers_rules, CLEAN),
+    ("rules: a Decision citing a lock that is closed is refused", a_closed_lock_is_refused_by_a_verifier_that_holds_the_rules,
+     Expect("problems", required=("requires lock sepsis_lock open",))),
+    ("rules: a verdict that is not the rule's verdict is refused", a_verdict_that_is_not_its_rules_is_refused,
+     Expect("problems", required=("but rule 'escalate_sepsis' says 'ESCALATE'",))),
+    ("rules: a Decision that leaves out a lock its rule requires is refused",
+     a_decision_that_leaves_out_a_lock_its_rule_requires_is_refused,
+     Expect("problems", required=("but rule 'discharge_safe' requires",),
+            allowed_extra=("requires lock abnormal_vitals_lock closed", "requires lock sepsis_lock closed"))),
+    ("rules: a rule the verifier does not hold is refused", a_rule_the_verifier_does_not_hold_is_refused,
+     Expect("problems", required=("no decision rule could be read for 'invented_rule'",))),
+    ("rules: a required rule source that is missing is a named problem", a_required_rule_source_that_is_missing,
+     Expect("problems", required=("no decision_rule was supplied, and require_decision_rule is set",))),
     # --- known gaps, stated as facts ---
     ("strict: GAP, a narrative forged by someone who recomputes the content fingerprint",
      GAP_a_decisions_narrative_forged_by_someone_who_recomputes_the_content_fingerprint, GAP),

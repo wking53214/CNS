@@ -15,6 +15,10 @@ different code. This file on `main` says what is true now, and so does the GitHu
 one; the text for every tag is kept in `docs/releases/`. A heading's date is the day the tag was made; where the tagged commit is older, the
 entry says so.
 
+## [Unreleased]
+
+- Step 1 (decision rules): `strict_problems` and `strict_root` take `decision_rule` and `require_decision_rule` (both off by default). With the verifier's own rules, a Decision must carry its rule's verdict and cite exactly its rule's locks, and each lock must be recorded open or closed as the rule requires. This closes recorded gap C1 for a verifier that holds the rules. Six `rules:` scenarios (209 in all) and `cns_composition/tests/test_spine_trace_rules.py`. One pre-existing test changed (rule 5): the public-shape snapshot of the strict check in `test_composition_public_shape.py` lists the two new keyword parameters, and nothing else in it changed.
+
 ## [4.5.1] - 2026-12-20
 
 Decision receipts and the pin tools. Tagged `v4.5.1` at `37e336a` on 2026-12-20; the tagged commit, the merge of #222, is from 2026-12-18. It contains the entries under [Unreleased].
