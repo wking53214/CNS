@@ -375,3 +375,8 @@ def test_the_evidence_scripts_reader_binding_and_gate_type_tables_name_exactly_t
     required = set(_required_seats(EVIDENCE)[0]) - {"CNS:same_subject"}
     assert "TIE:tie_intake" in required
     assert keys("READERS") == keys("BINDINGS") == keys("GATE_TYPES") == required
+
+
+def test_the_job_runs_spine_at_one_exact_commit_so_a_change_there_arrives_only_through_review():
+    step = WORKFLOW.split("/Spine\n", 1)[1].split("\n      - ", 1)[0]
+    assert re.search(r"(?m)^          ref: [0-9a-f]{40}$", step)
