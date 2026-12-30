@@ -24,6 +24,7 @@
 #                        each seam. Fifty-two scenarios: forty-four seams that hold, three gaps stated as facts, four that cross
 #                        the process boundary as a signed decision, and the clean run. Four more checks follow them (three
 #                        dropped-gate refusals and the CCC door-naming check), for fifty-six results in all.
+#                        The hand-offs and five seat readings are Spine's, checked out at one exact commit.
 # digest-second-language  its own job, so a red chain above cannot hide it. UAI-2's Node digest (written without CNS
 #                        code) read through its own strict reader and held to contracts/digest-vectors.json: every
 #                        restricted_v1 vector the same, nothing digested differently. Node carries integers only, so no

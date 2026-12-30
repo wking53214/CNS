@@ -37,6 +37,12 @@ The inspection result: the row an inspector hands back, and what is done with on
 
 ## [Unreleased]
 
+- Steps 1 to 5 (the evidence spine chain takes its hand-offs from Spine): `chains/evidence_spine.py` imports the TIE to
+  kernel, kernel to gateway and document to CCC steps and five seat readings from Spine, checked out at one exact commit.
+  It keeps the TIE intake seat and the weakened kernels. Five tests in `tests/test_chains.py` that read the script's
+  source now assert that it takes those rules from Spine and keeps no copy; the rules are locked in Spine's
+  `tests/test_policy.py`. A sixth, new test holds the pin. `scripts/spine_load/flood.py` loads the script as
+  `evidence_spine`, since `spine` is now a package.
 - Step 4 (the merged heads): the same three files name the merge commits of the v4.5.1 pull requests (SWIZZLE 4588abb, ASSAY 853567e, JUDGE 89b6d6a, DRAFTER bc06ed0, BURNISH 3b2e35a, WATCHER_MCU 84b836d), written by `python -m cns_composition.repin --converge`. The code at each is what step 3 named.
 - Step 3 (the circuit on v4.5.1): `contracts/warden-stack.json`, `contracts/install-stack.txt` and `contracts/released-seats.json` name the commits that pin CNS v4.5.1, written by `python -m cns_composition.repin --converge` (ghost_tools 2a550dd and WARDEN 2911c47 among them).
 - Step 2 (the spine on v4.5.1): `contracts/spine-manifest.json` names the four commits that pin CNS v4.5.1 (alpha ad5bd37, zeta ba6cf8b, beta e98d156, delta a9dd39b), and both chains jobs check out SIGNET at 6c59ff6, which pins the same spine commits.
