@@ -76,7 +76,8 @@ def judge(rec: Dict[str, object], leave_out: str = "", drop: str = ""):
     gates = [gate for gate in gates if f"DIT:{gate.name}" != drop]
     candidates = {f"DIT:{gate.name}": Lazy(lambda text=rec["answer"]: text) for gate in gates if f"DIT:{gate.name}" != leave_out}
     seats = [("DIT", gate) for gate in gates]
-    return SuperGate(seats, required=REQUIRED_SEATS, require_complete=False).decide(candidates).run
+    bindings = {f"DIT:{gate.name}": lambda text: (DIT_SUBJECT, payload_digest(text)) for gate in gates}
+    return SuperGate(seats, required=REQUIRED_SEATS, require_complete=False, binding_of=bindings).decide(candidates).run
 
 
 def dropped_gate_is_refused() -> str:

@@ -24,12 +24,11 @@ retries it should count.
 
 from __future__ import annotations
 
-from typing import Optional
-
 from cns.gate import GateOutcome, GatePosition, GateResult, subject_digest
 
 from .ccc_admission import (
     SOURCE,
+    AttestationKey,
     CccRecordGate,
     RecordLookup,
     TriadOutput,
@@ -50,7 +49,7 @@ class GuardedCccRecordGate:
     position = GatePosition.ALPHA
 
     def __init__(self, lookup: RecordLookup, guard: ResubmissionGuard, *,
-                 attestation_key: Optional[bytes] = None, source: str = SOURCE) -> None:
+                 attestation_key: AttestationKey, source: str = SOURCE) -> None:
         if not isinstance(guard, ResubmissionGuard):
             raise TypeError(
                 "GuardedCccRecordGate needs a ResubmissionGuard; "
@@ -80,7 +79,7 @@ class GuardedCccRecordGate:
 
 def guarded_admit(
     output: TriadOutput, lookup: RecordLookup, guard: ResubmissionGuard, *,
-    attestation_key: Optional[bytes] = None, source: str = SOURCE,
+    attestation_key: AttestationKey, source: str = SOURCE,
 ) -> TriadOutput:
     """The door, with the resubmission guard in front. Raises unless it passes."""
     result = GuardedCccRecordGate(lookup, guard, attestation_key=attestation_key, source=source).check(output)

@@ -15,6 +15,31 @@ different code. This file on `main` says what is true now, and so does the GitHu
 one; the text for every tag is kept in `docs/releases/`. A heading's date is the day the tag was made; where the tagged commit is older, the
 entry says so.
 
+## [5.0.0] - not yet tagged
+
+Breaking. The checks a caller had to ask for are what it gets, and the weaker mode has to be chosen by name. It also contains steps 1 to 3 of the same work under [Unreleased]. The shapes in `cns/` are unchanged except `__version__`. What each consumer does: `docs/migrations/5.0.0.md`.
+
+### Breaking
+
+- Step 4 (strict binding by default): `SuperGate(strict_binding=)` and `DecisionGuard(require_strict_binding=)` default to True and take only True or False. Every seat needs a `binding_of` reader or the roster is refused, naming the seats; a missing required seat is still the refusal reported first. `build_receipt` refuses a decision whose roster was built with `strict_binding=False`, so a receipt means every verdict was checked against its own candidate. `chains/full_chain.py` and `chains/ecology_answer.py` gained their readers, made from the digest functions the repositories export; `chains/evidence_spine.py` already had them.
+- Step 5 (the CCC door needs a key): `attestation_key` has no default on `CccRecordGate`, `admit`, `GuardedCccRecordGate`, `guarded_admit`, `admit_candidates`, `admit_with_receipts`, `recheck` and `use`. `ACCEPT_UNVERIFIED_RECORD_KEEPER`, a value of its own type, takes the record keeper's word on purpose; None and unset settings are a ValueError. `AdmissionReceipt.attested` says which it was.
+- Step 6 (the retired composers): `LibraryComposer()` and `Composer()` raise a RuntimeError that names `SuperGate`, unless the caller passes `legacy=True`. Both modules stay importable.
+- Step 7 (one receipt per decision): `build_receipt` refuses a second receipt for a decision. The decision is marked under a lock just before the signer is asked, so a refusal before that does not use it and a signer that fails does. Step 9 makes this one use in all.
+- Step 9 (one use per decision, the owner's decision of 2026-12-30): a receipt and a `DecisionGuard` share one list of used decisions, so a decision opens one guard or gets one receipt, never both. An action that needs both needs two decisions. The list is the issuing process's own, as before.
+
+### Pre-existing tests edited, by step
+
+- Step 4, a reader for every seat, or the opt-out by name, and no assertion changed: `test_super_gate`, `test_decision_guard`, `test_decision_receipt`, `test_gate_types`, `test_roster_enforcement`, `test_decision_evidence_binding`, `test_chain_fail_closed`. In `test_roster_enforcement` the lenient gate of the recorded roster gap now binds the candidate it was handed, so the gap is still shown under the new default.
+- Step 5, the opt-out by name, and no assertion changed: `test_ccc_admission`, `test_ccc_admission_source`, `test_ccc_admission_stamp`, `test_guarded_admission`, `test_guarded_admission_source`, `test_triad_admission`, `test_admission_receipts`, `test_admission_receipts_source`.
+- Step 6, the switch: `test_composer_refuses`, `test_ghost_status_agreement`, `test_library_composition`, `test_swizzle_verdict_agreement`, `test_adapters_runner`. In `test_library_composer_retired`, "building one warns" became "building one is refused", with the warning kept under the switch.
+- Step 7: in `test_decision_receipt`, the test that every receipt has its own nonce takes each receipt from a fresh decision.
+- Step 9: none that predates this release.
+- Step 8 (version and docs): `tests/public_shape.json` records the new version and nothing else.
+
+### Checked
+
+- The chains `full_chain.py`, `evidence_spine.py` and `uai_to_ccc.py` were run against the sibling repositories before and after step 4 with identical output. `ecology_answer.py` was run only in part (its DIT roster), because Ecology_reborn is private; the `chains` workflow runs it whole. `spine_run.py` uses none of the changed calls and was not run here.
+
 ## [4.5.1] - 2026-12-20
 
 Decision receipts and the pin tools. Tagged `v4.5.1` at `37e336a` on 2026-12-20; the tagged commit, the merge of #222, is from 2026-12-18. It contains the entries under [Unreleased].
@@ -43,6 +68,9 @@ The inspection result: the row an inspector hands back, and what is done with on
   source now assert that it takes those rules from Spine and keeps no copy; the rules are locked in Spine's
   `tests/test_policy.py`. A sixth, new test holds the pin. `scripts/spine_load/flood.py` loads the script as
   `evidence_spine`, since `spine` is now a package.
+- Step 3 (words only): the README says that an approval is compared with the item it was given for only under `strict_binding=True`, that single use covers guards and not receipts, and what `ccc_admission` accepts without an `attestation_key`; `COMPOSITION_IMPLEMENTATION_STATUS.md` no longer says that the retired `LibraryComposer` prevents reuse or that its `converged` covers every step.
+- Step 2 (a recheck is never weaker than the admission): `AdmissionReceipt.attested` (default False) records whether the item was admitted with an `attestation_key`; `recheck` answers TERMINAL_BREACH, and `use` raises, when such an item is asked about without a key. Additive for items admitted without one. Pre-existing tests edited: none.
+- Step 1 (the agreement seat is CNS's own): `SuperGate` refuses a gate seated by hand as `CNS:same_subject` on every roster; before, only a roster with `same_subject` readers refused it. `build_receipt` refuses a decision that lists that seat and records no agreed subject. Another gate under the `CNS` name may still be seated. Pre-existing tests edited: none.
 - Step 4 (the merged heads): the same three files name the merge commits of the v4.5.1 pull requests (SWIZZLE 4588abb, ASSAY 853567e, JUDGE 89b6d6a, DRAFTER bc06ed0, BURNISH 3b2e35a, WATCHER_MCU 84b836d), written by `python -m cns_composition.repin --converge`. The code at each is what step 3 named.
 - Step 3 (the circuit on v4.5.1): `contracts/warden-stack.json`, `contracts/install-stack.txt` and `contracts/released-seats.json` name the commits that pin CNS v4.5.1, written by `python -m cns_composition.repin --converge` (ghost_tools 2a550dd and WARDEN 2911c47 among them).
 - Step 2 (the spine on v4.5.1): `contracts/spine-manifest.json` names the four commits that pin CNS v4.5.1 (alpha ad5bd37, zeta ba6cf8b, beta e98d156, delta a9dd39b), and both chains jobs check out SIGNET at 6c59ff6, which pins the same spine commits.

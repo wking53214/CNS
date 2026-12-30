@@ -33,6 +33,7 @@ def roster(**kw):
 
 def policy_gate(seats, **kwargs):
     required = tuple(f"{repo}:{gate.name}" for repo, gate in seats)
+    kwargs.setdefault("strict_binding", False)  # the tests that use this are about the roster's other rules
     return SuperGate(seats, required=required, **kwargs)
 
 
@@ -90,7 +91,7 @@ def test_a_roster_missing_a_required_seat_is_refused_at_construction():
     seats = [("Governance_Gateway", FakeGate("door", A)), ("DIT", FakeGate("judge", OM))]
     with pytest.raises(ValueError, match="DIT:identity"):
         SuperGate(seats, required=("DIT:identity",))
-    assert SuperGate(seats, required=("DIT:judge",)).seats == ("Governance_Gateway:door", "DIT:judge")
+    assert SuperGate(seats, required=("DIT:judge",), strict_binding=False).seats == ("Governance_Gateway:door", "DIT:judge")
 
 
 # ------------------------------------------------------------ deciding
@@ -222,7 +223,8 @@ def subject_roster(**kw):
     seats = [("Governance_Gateway", door), ("DIT", judge)]
     both = {"Governance_Gateway:door": reads, "DIT:judge": reads}
     required = ("Governance_Gateway:door", "DIT:judge", SUBJECT)
-    return door, judge, SuperGate(seats, required=required, same_subject=kw.get("same_subject", both))
+    return door, judge, SuperGate(seats, required=required, same_subject=kw.get("same_subject", both),
+                                  binding_of=bindings(*required[:2]))
 
 
 def test_seats_that_read_the_same_subject_are_allowed_and_the_agreement_is_a_bound_seat_of_the_roster():
@@ -383,7 +385,8 @@ def shared_document_roster(judge):
     door = FakeGate("door", A)
     seats = [("Governance_Gateway", door), ("DIT", judge)]
     return SuperGate(seats, required=("Governance_Gateway:door", "DIT:judge", SUBJECT),
-                     same_subject={"Governance_Gateway:door": reads, "DIT:judge": reads})
+                     same_subject={"Governance_Gateway:door": reads, "DIT:judge": reads},
+                     binding_of=bindings("Governance_Gateway:door", "DIT:judge"))
 
 
 def test_a_gate_that_edits_the_shared_candidate_after_the_comparison_makes_the_decision_a_breach():
@@ -420,6 +423,11 @@ def binds_candidate(name):
     return lambda candidate: (name, subject_digest({"candidate": candidate}))
 
 
+def bindings(*keys):
+    """What a FakeGate in each of these seats binds its verdict to: a reader for every seat, as a strict roster needs."""
+    return {key: binds_candidate(key.split(":", 1)[1]) for key in keys}
+
+
 def binding_roster(judge, **kw):
     door = FakeGate("door", A)
     seats = [("Governance_Gateway", door), ("DIT", judge)]
@@ -443,7 +451,7 @@ def test_a_gate_that_ignores_its_input_and_passes_with_an_unrelated_fingerprint_
 def test_without_a_binding_reader_that_same_gate_is_still_allowed_which_is_why_strict_binding_exists():
     """A recorded gap, stated as an assertion: with no reader for the seat a bound-to-anything PASS counts."""
     door = FakeGate("door", A)
-    gate = policy_gate([("Governance_Gateway", door), ("DIT", Ignoring("judge", OM))])
+    gate = policy_gate([("Governance_Gateway", door), ("DIT", Ignoring("judge", OM))], strict_binding=False)
     assert gate.decide(GOOD).allowed
 
 
@@ -503,3 +511,19 @@ def test_binding_readers_and_the_agreement_check_work_together_under_strict_bind
                                  "DIT:judge": binds_candidate("judge")}, strict_binding=True)
     decision = gate.decide({"Governance_Gateway:door": ("doc-1", "abc"), "DIT:judge": ("doc-1", "abc")})
     assert decision.allowed and decision.subject == Judged("doc-1", "abc")
+
+
+@pytest.mark.parametrize("compared", [False, True])
+def test_the_agreement_seat_cannot_be_seated_by_hand_whether_or_not_the_comparison_is_on(compared):
+    door, judge = FakeGate("door", A), FakeGate("judge", OM)
+    readers = {"Governance_Gateway:door": reads, "DIT:judge": reads} if compared else None
+    with pytest.raises(ValueError, match="cannot be seated by hand"):
+        SuperGate([("CNS", FakeGate("same_subject", A)), ("Governance_Gateway", door), ("DIT", judge)],
+                  required=("Governance_Gateway:door", "DIT:judge", SUBJECT), same_subject=readers)
+
+
+def test_another_cns_gate_may_still_be_seated():
+    door, judge, other = FakeGate("door", A), FakeGate("judge", OM), FakeGate("other", A)
+    seats = [("CNS", other), ("Governance_Gateway", door), ("DIT", judge)]
+    assert SuperGate(seats, required=("CNS:other", "Governance_Gateway:door", "DIT:judge"),
+                     strict_binding=False).seats[0] == "CNS:other"
