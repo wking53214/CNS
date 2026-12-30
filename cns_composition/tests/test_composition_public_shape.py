@@ -80,6 +80,7 @@ def test_the_spine_record_keeps_its_eleven_fields_and_the_strict_check_is_a_sepa
     # Step 5: the caller hands over delta's verification receipt (chain), chain_verified stays only as a deprecated alias
     strict_tail = [("chain", KW, True), ("chain_verified", KW, True), ("keyset_fingerprint_of", KW, True),
                    ("held_checkpoint", KW, True), ("require_keyset_verifier", KW, True),
+                   ("decision_rule", KW, True), ("require_decision_rule", KW, True),
                    ("receipt_signature", KW, True), ("verify_receipt_signature", KW, True),
                    ("require_signed_receipt", KW, True)]
     assert shape(strict_problems) == four + strict_tail

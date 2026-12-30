@@ -27,6 +27,10 @@ Breaking. The checks a caller had to ask for are what it gets, and the weaker mo
 - Step 7 (one receipt per decision): `build_receipt` refuses a second receipt for a decision. The decision is marked under a lock just before the signer is asked, so a refusal before that does not use it and a signer that fails does. Step 9 makes this one use in all.
 - Step 9 (one use per decision, the owner's decision of 2026-12-30): a receipt and a `DecisionGuard` share one list of used decisions, so a decision opens one guard or gets one receipt, never both. An action that needs both needs two decisions. The list is the issuing process's own, as before.
 
+### Added
+
+- Step 1 (decision rules): `strict_problems` and `strict_root` take `decision_rule` and `require_decision_rule` (both off by default). With the verifier's own rules, a Decision must carry its rule's verdict and cite exactly its rule's locks, and each lock must be recorded open or closed as the rule requires. This closes recorded gap C1 for a verifier that holds the rules. Six `rules:` scenarios (209 in all) and `cns_composition/tests/test_spine_trace_rules.py`.
+
 ### Pre-existing tests edited, by step
 
 - Step 4, a reader for every seat, or the opt-out by name, and no assertion changed: `test_super_gate`, `test_decision_guard`, `test_decision_receipt`, `test_gate_types`, `test_roster_enforcement`, `test_decision_evidence_binding`, `test_chain_fail_closed`. In `test_roster_enforcement` the lenient gate of the recorded roster gap now binds the candidate it was handed, so the gap is still shown under the new default.
@@ -35,6 +39,7 @@ Breaking. The checks a caller had to ask for are what it gets, and the weaker mo
 - Step 7: in `test_decision_receipt`, the test that every receipt has its own nonce takes each receipt from a fresh decision.
 - Step 9: none that predates this release.
 - Step 8 (version and docs): `tests/public_shape.json` records the new version and nothing else.
+- Step 1 (decision rules): in `test_composition_public_shape`, the snapshot of the strict check lists the two new keyword parameters, and nothing else in it changed.
 
 ### Checked
 

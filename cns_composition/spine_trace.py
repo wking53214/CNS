@@ -217,6 +217,9 @@ BARE_ASSERTION = "chain_verified is a bare assertion and is not evidence; pass c
 LEGACY_DECISION = ("{who} carries no content_fingerprint (a full lowercase SHA-256): strict verification refuses a legacy "
                    "Decision, because a blanked fingerprint is a downgrade that removes the integrity claim")
 FINGERPRINT_NOT_RECOMPUTED = "alpha's KeySet fingerprint does not match a recomputation from alpha's keys"
+RULE_UNREADABLE = "no decision rule could be read for {rule!r} from the supplied decision_rule"
+RULE_SOURCE_REQUIRED = ("no decision_rule was supplied, and require_decision_rule is set: the cited locks were not held "
+                        "to a rule")
 # Step 1: the receipt signature. The domain string and the signing input are delta's (delta/signing.py), duplicated here
 # on purpose: CNS imports no repository. A scenario in chains/spine_run.py holds the two equal.
 RECEIPT_SIGNATURE_DOMAIN = b"delta-ledger-receipt-signature/1\n"
@@ -319,6 +322,8 @@ def strict_problems(
     keyset_fingerprint_of: Optional[Callable[[Mapping[str, Any]], str]] = None,
     held_checkpoint: Any = None,
     require_keyset_verifier: bool = False,
+    decision_rule: Optional[Callable[[str], Mapping[str, Any]]] = None,
+    require_decision_rule: bool = False,
     receipt_signature: Optional[bytes] = None,
     verify_receipt_signature: Optional[Callable[[bytes, bytes], bool]] = None,
     require_signed_receipt: bool = False,
@@ -382,6 +387,16 @@ def strict_problems(
     DeprecationWarning and is always the problem "chain_verified is a bare assertion and is not evidence; pass chain= a
     delta verification receipt".
 
+    `decision_rule` and `require_decision_rule` (both off by default) hold a Decision to the rule it names. A Decision
+    records the union of the locks its rule cited, not which the rule required open and which closed, so the contents
+    alone cannot say that a cited lock was in the wrong state. `decision_rule` is a callable(decision_id) -> mapping with
+    exactly `decision` (str), `open_locks` and `closed_locks` (lists or tuples of str, no lock in both), built by the
+    verifier from the rules IT trusts, never from anything the producer sent. It is asked once per evaluation. Beta's
+    verdict must be the rule's, the cited locks must be exactly the rule's locks, and zeta's content must record each
+    required-open lock as open and each required-closed lock as closed. An exception or any other answer is a named
+    problem. `require_decision_rule=True` makes the absence of the callable a named problem. NOT CHECKED: that the rule
+    named is the one beta's priority order would have chosen, when another rule's requirements also hold.
+
     `keyset_fingerprint_of`, when supplied, is a callable(alpha content) -> str that recomputes alpha's KeySet fingerprint
     from alpha's keys. The caller builds it from zeta, which owns the rule; CNS never implements it and imports nothing
     from zeta. Its result must equal alpha's `keyset_fingerprint`; if it raises or answers anything else the problem is
@@ -402,6 +417,7 @@ def strict_problems(
         warnings.warn("chain_verified is deprecated and never counts as evidence; pass chain= a delta verification receipt",
                       DeprecationWarning, stacklevel=2)
     _require_bool(require_keyset_verifier)
+    _require_bool(require_decision_rule, "require_decision_rule")
     _require_bool(require_signed_receipt, "require_signed_receipt")
     snap, unread = _snapshot(alpha, zeta, beta, delta)
     if unread:
@@ -409,6 +425,7 @@ def strict_problems(
     return _strict_problems(*snap, chain=_read_receipt(chain), bare_assertion=chain_verified is not _UNSET,
                             keyset_fingerprint_of=keyset_fingerprint_of, held_snapshot=_resolve_held(held_checkpoint),
                             require_keyset_verifier=require_keyset_verifier, receipt_signature=receipt_signature,
+                            decision_rule=decision_rule, require_decision_rule=require_decision_rule,
                             verify_receipt_signature=verify_receipt_signature,
                             require_signed_receipt=require_signed_receipt)
 
@@ -705,6 +722,49 @@ def _signature_problems(receipt: Any, signature: Any, verifier: Any, required: b
     return [] if answer is True else [RECEIPT_SIGNATURE_BAD]
 
 
+def _read_rule(source: Any, rule_id: Any) -> Optional[Tuple[str, List[str], List[str]]]:
+    """One call to the verifier's rule source. None for an exception or anything that is not exactly a rule."""
+    if type(rule_id) is not str:
+        return None
+    try:
+        answer = source(rule_id)
+        rule = dict(answer) if isinstance(answer, Mapping) else None
+    except Exception:  # the source is the caller's code; any failure is one named problem, never a pass
+        return None
+    if rule is None or set(rule) != {"decision", "open_locks", "closed_locks"} or type(rule["decision"]) is not str:
+        return None
+    sides = []
+    for side in ("open_locks", "closed_locks"):
+        locks = rule[side]
+        if type(locks) not in (list, tuple) or not all(type(lock) is str for lock in locks):
+            return None
+        sides.append(sorted(set(locks)))
+    if set(sides[0]) & set(sides[1]):
+        return None
+    return rule["decision"], sides[0], sides[1]
+
+
+def _rule_problems(source: Any, beta: Mapping[str, Any], zeta: Mapping[str, Mapping[str, Any]]) -> List[str]:
+    """Beta's Decision held to the verifier's own copy of the rule it names (see `strict_problems`)."""
+    rule_id = beta.get("decision_id")
+    rule = _read_rule(source, rule_id)
+    if rule is None:
+        return [RULE_UNREADABLE.format(rule=rule_id)]
+    verdict, required_open, required_closed = rule
+    out: List[str] = []
+    if beta.get("decision") != verdict:
+        out.append(f"beta's Decision says {beta.get('decision')!r} but rule {rule_id!r} says {verdict!r}")
+    cited = _strings(beta.get("triggered_by_locks"))
+    required = sorted(required_open + required_closed)
+    if cited is None or sorted(cited) != required:
+        out.append(f"beta's Decision cites locks {cited} but rule {rule_id!r} requires {required}")
+    for locks, wanted, side in ((required_open, True, "open"), (required_closed, False, "closed")):
+        for lock in locks:
+            if zeta.get(lock, {}).get("open") is not wanted:
+                out.append(f"rule {rule_id!r} requires lock {lock} {side}, and zeta's content does not record it {side}")
+    return out
+
+
 def _require_bool(value: object, name: str = "require_keyset_verifier") -> None:
     if type(value) is not bool:
         raise TypeError(f"{name} must be a bool; got {type(value).__name__}")
@@ -761,6 +821,7 @@ def _resolve_held(held_checkpoint: Any) -> Tuple[Optional[Tuple[int, str]], List
 def _strict_problems(alpha: Any, zeta: Any, beta: Any, delta: Any, *, chain: Any = None, bare_assertion: bool = False,
                      keyset_fingerprint_of: Any = None, held_snapshot: Tuple[Optional[Tuple[int, str]], List[str]] = (None, []),
                      require_keyset_verifier: bool = False, receipt_signature: Any = None,
+                     decision_rule: Any = None, require_decision_rule: bool = False,
                      verify_receipt_signature: Any = None, require_signed_receipt: bool = False,
                      signing: Optional[Dict[str, bytes]] = None) -> List[str]:
     out: List[str] = []
@@ -895,6 +956,10 @@ def _strict_problems(alpha: Any, zeta: Any, beta: Any, delta: Any, *, chain: Any
         unevaluated = sorted(set(cited_locks) - set(zeta))
         if unevaluated:
             out.append(f"the Decision cites lock(s) zeta never evaluated: {', '.join(unevaluated)}")
+    if decision_rule is not None:
+        out += _rule_problems(decision_rule, beta, zeta)
+    elif require_decision_rule:
+        out.append(RULE_SOURCE_REQUIRED)
     newly = _strings(beta.get("newly_triggered_locks"))
     if newly is None:
         out.append("beta's Decision lists no newly_triggered_locks")
@@ -958,6 +1023,8 @@ def strict_root(
     keyset_fingerprint_of: Optional[Callable[[Mapping[str, Any]], str]] = None,
     held_checkpoint: Any = None,
     require_keyset_verifier: bool = False,
+    decision_rule: Optional[Callable[[str], Mapping[str, Any]]] = None,
+    require_decision_rule: bool = False,
     receipt_signature: Optional[bytes] = None,
     verify_receipt_signature: Optional[Callable[[bytes, bytes], bool]] = None,
     require_signed_receipt: bool = False,
@@ -972,6 +1039,7 @@ def strict_root(
         warnings.warn("chain_verified is deprecated and never counts as evidence; pass chain= a delta verification receipt",
                       DeprecationWarning, stacklevel=2)
     _require_bool(require_keyset_verifier)
+    _require_bool(require_decision_rule, "require_decision_rule")
     _require_bool(require_signed_receipt, "require_signed_receipt")
     (alpha, zeta, beta, delta), unread = _snapshot(alpha, zeta, beta, delta)
     chain = _read_receipt(chain)  # once: the receipt checks, the signature and the root's record use this one snapshot
@@ -980,6 +1048,7 @@ def strict_root(
     found = unread or _strict_problems(alpha, zeta, beta, delta, chain=chain, bare_assertion=chain_verified is not _UNSET,
                                        keyset_fingerprint_of=keyset_fingerprint_of, held_snapshot=held_snapshot,
                                        require_keyset_verifier=require_keyset_verifier,
+                                       decision_rule=decision_rule, require_decision_rule=require_decision_rule,
                                        receipt_signature=receipt_signature,
                                        verify_receipt_signature=verify_receipt_signature,
                                        require_signed_receipt=require_signed_receipt, signing=signing)
@@ -993,6 +1062,8 @@ def strict_root(
         held_fact = {"held_checkpoint": {"length": held_cp[0], "head": held_cp[1]}}
     if keyset_fingerprint_of is not None:
         held_fact["keyset_verifier"] = "supplied"  # present only when set: a root issued without one is exactly what it was
+    if decision_rule is not None:
+        held_fact["decision_rule"] = "supplied"  # likewise: the root says the Decision was held to the verifier's rule
     if receipt_signature is not None:
         # No problem was found, so the signature was well formed and the one verifier call answered True. Present only
         # when a signature was verified: an unsigned root is exactly what it was.

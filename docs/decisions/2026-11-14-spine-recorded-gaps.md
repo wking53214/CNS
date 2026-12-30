@@ -72,7 +72,21 @@ Nothing in the runner changes by this record.
 | B3 | DOCUMENT | 2026-11-15 | same as B1 |
 | B4 | DOCUMENT | 2026-11-15 | freshness is closed from outside by the deployer's newest checkpoint; no signed counter now |
 | B5 | DOCUMENT | 2026-11-15 | same as B4 |
-| C1 | CLOSE with the next Beta change | 2026-11-15 | needs a native Beta change recording which locks a rule required open and closed; shares one re-pin wave |
+| C1 | CLOSE with the next Beta change | 2026-11-15 | needs a native Beta change recording which locks a rule required open and closed; shares one re-pin wave; see the update of 2026-12-30 below |
 | C2 | CLOSE with the next major version of CNS | 2026-11-15 | refusing an empty entity id is breaking |
 | C3 | CLOSE via the opt-in flag | 2026-11-15 | the flag already exists: `require_keyset_verifier=True` makes a missing `keyset_fingerprint_of` a named problem (a runner row holds it). Found on 2026-11-15 when the design was started; no code is needed. The GAP row still states the default, which stays off for compatibility, and the production profile paragraph now names the flag |
 | C4 | ACCEPT | 2026-11-15 | Delta's documented idempotent-sink contract; the row and Delta's README state it |
+
+## Update, 2026-12-30: C1 is closed by another route
+
+C1 was recorded as needing a native Beta change, one that records which locks a rule required open and which closed. That
+was wrong in two ways. Such a record would not stop a forger, who recomputes Beta's keyless fingerprints and writes whatever
+partition fits the lock states. And no Beta change is needed, because CNS already sees each lock's state and lacks only the
+rule. `strict_problems` and `strict_root` now take `decision_rule` (the verifier's own rules) and `require_decision_rule`.
+With them, a Decision citing a lock in the wrong state is a named problem (the `rules:` scenarios). They are off by default,
+so the GAP row stays true for a verifier that supplies no rules. Rule priority is not re-run: a Decision that names another
+rule whose requirements the lock states also meet is accepted. The rule is held against the lock states the contents
+record, so a forger who rewrites zeta's lock contents as well is not caught by this: that is A1, accepted above.
+
+This route was proposed in the pull request that added this note; merging it is the owner's approval of it.
+
