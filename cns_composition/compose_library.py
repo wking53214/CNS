@@ -5,6 +5,7 @@ and routes outcomes through compatible chains without universal translation.
 
 
 Superseded by SuperGate / run_chain: the supported path is `super_gate.py` over `gate_chain.py`, and this module is kept for reference only.
+Building a `LibraryComposer` is refused unless the caller passes `legacy=True`.
 """
 
 from __future__ import annotations
@@ -106,9 +107,16 @@ class LibraryComposer:
     - Builds compatibility graphs
     - Routes outcomes through compatible chains
     - Translates only where models differ
+
+    Retired: it reports the last step's outcome only, so it must not decide anything. `legacy=True` builds one for
+    reference; without it, building one is refused.
     """
 
-    def __init__(self):
+    def __init__(self, *, legacy: bool = False):
+        if legacy is not True:
+            raise RuntimeError(
+                "LibraryComposer is retired and is not built: use cns_composition.super_gate.SuperGate over "
+                "gate_chain.run_chain. Pass legacy=True only to study the old behaviour.")
         warnings.warn(
             "LibraryComposer is retired: use cns_composition.super_gate.SuperGate over gate_chain.run_chain. "
             "It is kept for reference only (docs/history/LIBRARY_COMPOSITION_GUIDE.md).",

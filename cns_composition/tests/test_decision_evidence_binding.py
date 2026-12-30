@@ -106,7 +106,8 @@ def test_a_candidate_edited_between_the_digest_and_the_decision_is_a_breach():
 def test_a_substituted_candidate_for_one_seat_is_caught_by_the_agreement_check_as_well():
     seats = [("Governance_Gateway", Judge("door", A)), ("DIT", Judge("judge", OM))]
     gate = SuperGate(seats, required=("Governance_Gateway:door", "DIT:judge", "CNS:same_subject"),
-                     same_subject={"Governance_Gateway:door": read_doc, "DIT:judge": read_doc})
+                     same_subject={"Governance_Gateway:door": read_doc, "DIT:judge": read_doc},
+                     binding_of={"Governance_Gateway:door": read_binding(), "DIT:judge": read_binding()})
     decision = gate.decide({"Governance_Gateway:door": TRUE, "DIT:judge": INFLATED})
     assert decision.outcome is BREACH and decision.subject is None
     assert [r.gate for r in decision.run.blocking()] == ["same_subject"]
@@ -140,7 +141,8 @@ def test_empty_evidence_hashes_to_a_value_that_is_not_the_digest_of_any_real_doc
 def test_a_reading_that_names_no_document_is_a_breach_never_a_match(seen):
     seats = [("Governance_Gateway", Judge("door", A)), ("DIT", Judge("judge", OM))]
     gate = SuperGate(seats, required=("Governance_Gateway:door", "DIT:judge", "CNS:same_subject"),
-                     same_subject={"Governance_Gateway:door": lambda c: seen, "DIT:judge": lambda c: seen})
+                     same_subject={"Governance_Gateway:door": lambda c: seen, "DIT:judge": lambda c: seen},
+                     binding_of={"Governance_Gateway:door": read_binding(), "DIT:judge": read_binding()})
     decision = gate.decide({"Governance_Gateway:door": TRUE, "DIT:judge": TRUE})
     assert decision.outcome is BREACH and not decision.allowed
 
@@ -150,7 +152,7 @@ def test_a_reading_that_names_no_document_is_a_breach_never_a_match(seen):
 def good():
     seats = [("Governance_Gateway", Judge("door", A)), ("DIT", Judge("judge", OM))]
     return SuperGate(seats, required=("Governance_Gateway:door", "DIT:judge", "CNS:same_subject"),
-                     same_subject={"Governance_Gateway:door": read_doc, "DIT:judge": read_doc}
+                     same_subject={"Governance_Gateway:door": read_doc, "DIT:judge": read_doc}, strict_binding=False
                      ).decide({"Governance_Gateway:door": TRUE, "DIT:judge": TRUE})
 
 
@@ -163,7 +165,7 @@ def test_a_stored_root_that_was_not_computed_from_the_verdicts_binds_nothing():
 def test_a_root_taken_from_another_decision_does_not_bind_this_one():
     one = good()
     other = SuperGate([("Governance_Gateway", Judge("door", A)), ("DIT", Judge("judge", OM))],
-                      required=("Governance_Gateway:door", "DIT:judge")
+                      required=("Governance_Gateway:door", "DIT:judge"), strict_binding=False
                       ).decide({"Governance_Gateway:door": INFLATED, "DIT:judge": INFLATED})
     assert one.root != other.root
     assert not one.binds(other.root) and not other.binds(one.root)
@@ -249,6 +251,7 @@ def test_GAP_internally_consistent_but_forged_evidence_is_allowed_because_a_dige
 def test_GAP_a_verdict_from_a_gate_that_passes_what_it_should_not_has_a_perfectly_good_digest():
     """A digest says what a gate judged, not that it judged well."""
     seats = [("Governance_Gateway", Judge("door", A)), ("DIT", Judge("judge", OM))]
-    decision = SuperGate(seats, required=("Governance_Gateway:door", "DIT:judge")
+    decision = SuperGate(seats, required=("Governance_Gateway:door", "DIT:judge"),
+                         binding_of={"Governance_Gateway:door": read_binding(), "DIT:judge": read_binding()}
                          ).decide({"Governance_Gateway:door": {"amount": "-1"}, "DIT:judge": {"amount": "-1"}})
     assert decision.allowed and all(r.bound() for r in decision.run.results)

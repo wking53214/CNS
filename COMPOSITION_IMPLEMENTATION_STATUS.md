@@ -7,8 +7,9 @@
 > core chain is now SWIZZLE, ghost_tools and WIZZLE, with no core translation
 > rules. See `docs/history/LIBRARY_COMPOSITION_GUIDE.md` for the current shape.
 >
-> **Note (November 2026):** `LibraryComposer` is retired (CNS-011). Building one warns and points to
-> `SuperGate` over `gate_chain.run_chain`, which is the composition path now. The phase plans and next
+> **Note (November 2026):** `LibraryComposer` is retired (CNS-011). Building one is refused since 5.0.0
+> (unless the caller passes `legacy=True`) and the refusal points to `SuperGate` over `gate_chain.run_chain`, which is the
+> composition path now. The same holds for `Composer`. The phase plans and next
 > steps below describe the retired API and are kept as history. The translation-rule function named in
 > section 3 registers no rules.
 
@@ -202,11 +203,13 @@ trace2 = composer.compose(path, subject2, cycle=1)
 assert trace.steps[0].subject_hash != trace2.steps[0].subject_hash
 ```
 
-**Property**: Prevents verdicts from being reused across different content.
+**Property**: the trace records which content it was run for. `LibraryComposer` does not compare that digest with what a
+verdict was given for, so it does not prevent reuse. `SuperGate` does, unless it is built with `strict_binding=False`.
 
 ## Convergence Semantics
 
-Composition trace reports `converged` status:
+Composition trace reports `converged` status. It looks only at the last step: a refusal at an earlier step does not
+change it, so `converged` with a PASS does not mean every system passed.
 
 ```python
 # Converged when final outcome is deterministic (not RETRY)
@@ -265,7 +268,7 @@ The composition orchestrator eliminates the need for a universal translator (HER
 4. Allowing direct pass-through when models are compatible
 
 ### Subject Binding is Primitive
-Cryptographic digest prevents outcome reuse across different content. This is enforced at every composition step, not just at entry/exit.
+Every step records a cryptographic digest of the subject. Nothing in `LibraryComposer` compares it (see "Subject Binding" above).
 
 ### Convergence Drives Routing
 Instead of hardcoding system order, the orchestrator can:

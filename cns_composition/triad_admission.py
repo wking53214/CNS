@@ -21,8 +21,12 @@ RECEIPTS: ADMITTED IS NOT FOREVER
 `admit_candidates` returns plain items, so an item a human erased in CCC after
 it was admitted kept being used: nothing asked again. `admit_with_receipts`
 returns an `AdmissionReceipt` per item instead, carrying the verdict that
-admitted it, and `use(receipt, lookup)` asks CCC again at the moment of use and
-returns the item only if it still passes (with the same key, if one was used).
+admitted it, and `use(receipt, lookup, attestation_key=...)` asks CCC again at
+the moment of use and returns the item only if it still passes. Each way in
+needs an `attestation_key` or the named opt-out (see `ccc_admission`); the
+receipt says which it was (`attested`). An item admitted with a key is refused
+when it is asked about again under the opt-out, and an item admitted under the
+opt-out is asked about in full by a caller that passes a key.
 `recheck` is the same question without raising. The recheck is the guarantee;
 the receipt only says what was admitted and why.
 
@@ -37,13 +41,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Optional
 
 from cns.gate import GateOutcome, GateResult, subject_digest
 
 from .guarded_admission import GuardedCccRecordGate
 from .ccc_admission import (
+    ACCEPT_UNVERIFIED_RECORD_KEEPER,
     SOURCE,
+    AttestationKey,
     CccRecordGate,
     RecordLookup,
     TriadOutput,
@@ -62,6 +67,10 @@ class AdmissionReceipt:
     output: TriadOutput
     verdict: GateResult
     source: str = SOURCE
+    #: Whether the admission checked the handoff's stamp with a key. False means the record keeper's word was taken
+    #: (`ACCEPT_UNVERIFIED_RECORD_KEEPER`), so a reader that needs the stamp checked can refuse it. `recheck` and `use`
+    #: need a key when it is True.
+    attested: bool = False
 
 
 def _binds(receipt: AdmissionReceipt) -> bool:
@@ -78,7 +87,7 @@ def admit_with_receipts(
     lookup: RecordLookup,
     guard: ResubmissionGuard,
     *,
-    attestation_key: Optional[bytes] = None,
+    attestation_key: AttestationKey,
     source: str = SOURCE,
 ) -> list[AdmissionReceipt]:
     """Admit each candidate in order, handing off and retrying on RETRY, and return a receipt for each.
@@ -97,7 +106,7 @@ def admit_with_receipts(
         while True:
             result = gate.check(candidate)
             if result.outcome is GateOutcome.PASS:
-                receipts.append(AdmissionReceipt(candidate, result, source))
+                receipts.append(AdmissionReceipt(candidate, result, source, attestation_key is not ACCEPT_UNVERIFIED_RECORD_KEEPER))
                 break
             if result.outcome is not GateOutcome.RETRY:
                 raise UnrecordedTriadOutput(result)
@@ -111,7 +120,7 @@ def admit_candidates(
     lookup: RecordLookup,
     guard: ResubmissionGuard,
     *,
-    attestation_key: Optional[bytes] = None,
+    attestation_key: AttestationKey,
     source: str = SOURCE,
 ) -> list[TriadOutput]:
     """Admit each candidate in order, handing off and retrying on RETRY.
@@ -126,9 +135,10 @@ def admit_candidates(
 
 
 def recheck(receipt: AdmissionReceipt, lookup: RecordLookup, *,
-            attestation_key: Optional[bytes] = None) -> GateResult:
+            attestation_key: AttestationKey) -> GateResult:
     """Ask CCC again about an admitted item. A receipt whose verdict is not a PASS bound to its own item is a
-    TERMINAL_BREACH without asking: it was not issued by an admission."""
+    TERMINAL_BREACH without asking: it was not issued by an admission. So is a receipt admitted with a key and asked
+    about without one: a second look is never weaker than the first."""
     if not isinstance(receipt, AdmissionReceipt):
         raise TypeError(f"recheck takes an AdmissionReceipt; got {type(receipt).__name__}")
     named = receipt.source if isinstance(receipt.source, str) and receipt.source else SOURCE
@@ -136,10 +146,13 @@ def recheck(receipt: AdmissionReceipt, lookup: RecordLookup, *,
     if not _binds(receipt):
         return GateResult(gate=gate.name, position=gate.position, outcome=GateOutcome.TERMINAL_BREACH,
                           reason="the receipt's verdict is not a pass bound to its own item, so it admitted nothing")
+    if receipt.attested and attestation_key is ACCEPT_UNVERIFIED_RECORD_KEEPER:
+        return GateResult(gate=gate.name, position=gate.position, outcome=GateOutcome.TERMINAL_BREACH,
+                          reason="this item was admitted with an attestation_key, so asking again needs one too")
     return gate.check(receipt.output)
 
 
-def use(receipt: AdmissionReceipt, lookup: RecordLookup, *, attestation_key: Optional[bytes] = None) -> TriadOutput:
+def use(receipt: AdmissionReceipt, lookup: RecordLookup, *, attestation_key: AttestationKey) -> TriadOutput:
     """The item, if CCC still holds it now. Raises UnrecordedTriadOutput otherwise (erased since admission, for
     example)."""
     result = recheck(receipt, lookup, attestation_key=attestation_key)

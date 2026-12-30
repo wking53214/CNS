@@ -37,7 +37,7 @@ def test_run_repo_chain_does_the_same():
 
 def test_a_super_gate_decision_with_such_a_gate_is_not_allowed_and_does_not_crash():
     gate = SuperGate([("Governance_Gateway", Gate("door", A, "terminal_breach")), ("DIT", Gate("judge", OM))],
-                     required=("Governance_Gateway:door", "DIT:judge"))
+                     required=("Governance_Gateway:door", "DIT:judge"), strict_binding=False)
     decision = gate.decide({"Governance_Gateway:door": "x", "DIT:judge": "y"})
     assert decision.outcome is GateOutcome.TERMINAL_BREACH and not decision.allowed and decision.issued
 
@@ -50,7 +50,7 @@ def test_a_decision_with_no_seats_and_no_verdicts_is_not_allowed_however_it_is_f
 
 def test_a_decision_with_seats_and_no_verdicts_is_not_allowed():
     real = SuperGate([("Governance_Gateway", Gate("door", A)), ("DIT", Gate("judge", OM))],
-                     required=("Governance_Gateway:door", "DIT:judge")
+                     required=("Governance_Gateway:door", "DIT:judge"), strict_binding=False
                      ).decide({"Governance_Gateway:door": "x", "DIT:judge": "y"})
     hollow = dataclasses.replace(real, run=dataclasses.replace(real.run, results=()))
     assert not hollow.allowed
@@ -58,9 +58,9 @@ def test_a_decision_with_seats_and_no_verdicts_is_not_allowed():
 
 def test_a_partial_decision_says_so_and_a_complete_one_does_not():
     seats = [("Governance_Gateway", Gate("door", A))]
-    partial = SuperGate(seats, required=("Governance_Gateway:door",), require_complete=False
+    partial = SuperGate(seats, required=("Governance_Gateway:door",), require_complete=False, strict_binding=False
                         ).decide({"Governance_Gateway:door": "x"})
-    full = SuperGate(seats + [("DIT", Gate("judge", OM))], required=("Governance_Gateway:door", "DIT:judge")
+    full = SuperGate(seats + [("DIT", Gate("judge", OM))], required=("Governance_Gateway:door", "DIT:judge"), strict_binding=False
                      ).decide({"Governance_Gateway:door": "x", "DIT:judge": "y"})
     assert partial.partial is True and partial.outcome is PASS and not partial.allowed
     assert full.partial is False and full.allowed

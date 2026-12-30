@@ -15,7 +15,7 @@ from cns_composition.herald_passthrough import GhostToolsStatus, SwizzleVerdict
 def legacy_composer():
     """Construct the retired composer while explicitly asserting its warning."""
     with pytest.warns(DeprecationWarning, match="SuperGate"):
-        return LibraryComposer()
+        return LibraryComposer(legacy=True)
 
 
 SUBJECT = {"repo": "r", "commit": "c"}
