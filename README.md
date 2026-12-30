@@ -197,13 +197,12 @@ How far this has got is in `docs/STATUS.md` and in "What works" and "What does n
 
 The table is the order the script runs, not a set of shipped handoffs. HERALD to TIE is a real handoff: TIE verifies
 HERALD's signed export itself. None of the five repositories ships the step from TIE evidence to a kernel root, or from a
-kernel root to a gateway artifact. The script writes those steps itself and says so in its header. The three middle
-hand-offs (TIE evidence into a kernel root, a kernel root into the gateway's artifact, the document into CCC's attempt)
-are also shipped as library functions in the [Spine](https://github.com/wking53214/Spine) repository (`spine.evidence`,
-`spine.door`, `spine.ccc`). Spine has no running service. Spine passes its own 43 tests at its pinned versions (as of 2026-12-10, run in
-Spine's CI job `pytest (3.11)` and `pytest (3.12)` of its `tests` workflow, run 48410667373 at `9f1e6a1` on 2026-12-09, success, 43 passed, and re-run here on
-2026-12-10 on Python 3.13 at `9f1e6a1`: 43 passed; the earlier figure was 41 tests at Spine `7717f12`, EXECUTED 2026-11-19). It pins this repository at
-`v4.4.0` (the tag at `3c33217`), as its `pyproject.toml` lists at `9f1e6a1` (read 2026-12-10); the earlier pin was `64c68b5`, 36 commits behind main then.
+kernel root to a gateway artifact. The [Spine](https://github.com/wking53214/Spine) repository does, and the script takes
+those steps, the one from the document to CCC's attempt, and the readings for five seats from it, at the commit
+`.github/workflows/chains.yml` pins. Spine's own policy tests lock the rules they hold, and a change there reaches
+this script only when the pin moves. The script passes in the deployment's choices (the kernel's guard, the door's
+authority), reads TIE's intake seat itself, and builds the weakened kernels some scenarios need. Spine has no running
+service.
 
 Each of the five is tested alone and binds its own verdict to what it judged. What no single suite can see is the
 seams: whether the document that reaches the last door is the one HERALD read, and whether a verdict at one hop says

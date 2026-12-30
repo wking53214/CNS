@@ -37,7 +37,7 @@ def test_nothing_from_the_event_is_spliced_into_a_shell():
 
 def test_every_repository_the_chains_use_is_checked_out():
     declared = set(re.findall(r"repository: \$\{\{ github\.repository_owner \}\}/(\S+)", WORKFLOW))
-    assert declared == {"Governance_Gateway", "DGK", "DIT", "URE", "Ecology_reborn", "HERALD", "TIE", "Conservation_Kernel", "ccc", "UAI-2", "SIGNET", *SPINE}
+    assert declared == {"Governance_Gateway", "DGK", "DIT", "URE", "Ecology_reborn", "HERALD", "TIE", "Conservation_Kernel", "ccc", "UAI-2", "SIGNET", "Spine", *SPINE}
 
 
 def test_the_full_chain_names_only_repositories_whose_gate_ends_cns_declares():
@@ -135,7 +135,21 @@ def test_the_evidence_script_runs_with_exactly_its_four_repositories_importable(
     path = re.search(r"PYTHONPATH: (.+)", step).group(1).split(":")
     assert path == ["${{ github.workspace }}/stack/HERALD", "${{ github.workspace }}/stack/TIE/src",
                     "${{ github.workspace }}/stack/Conservation_Kernel/src", "${{ github.workspace }}/stack/Governance_Gateway/src",
-                    "${{ github.workspace }}/stack/ccc", "${{ github.workspace }}/stack/UAI-2"]
+                    "${{ github.workspace }}/stack/ccc", "${{ github.workspace }}/stack/UAI-2",
+                    "${{ github.workspace }}/stack/Spine/src"]
+
+
+def _from_spine(text: str) -> set:
+    """The names a script takes from the Spine package."""
+    return {a.name for n in ast.walk(ast.parse(text)) if isinstance(n, ast.ImportFrom) and n.module
+            and n.module.split(".")[0] == "spine" for a in n.names}
+
+
+def _defines(text: str) -> set:
+    """The names a script defines or assigns at its top level."""
+    tree = ast.parse(text)
+    named = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    return named | {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
 
 
 def test_the_evidence_script_states_its_scenarios_and_imports_only_its_four_repositories():
@@ -145,7 +159,7 @@ def test_the_evidence_script_states_its_scenarios_and_imports_only_its_four_repo
     imported = {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
     # cryptography: the spine generates its HERALD export key per run (Ed25519), the one addition since the four-repository rule.
     assert imported == {"__future__", "ccc", "cns", "cns_composition", "cns_interop", "conservation_kernel", "cryptography",
-                        "governance_gateway", "herald", "tie", "typing"}
+                        "governance_gateway", "herald", "spine", "tie", "typing"}
 
 
 def test_every_gap_the_evidence_script_records_is_an_assertion_with_a_stated_fact():
@@ -168,30 +182,22 @@ def test_the_evidence_script_carries_the_roster_decision_across_the_process_boun
 
 
 def test_the_evidence_script_names_every_door_ccc_gates_and_checks_the_names_against_ccc():
-    """The write reader's two lists are policy, pinned here so changing them is a change made in review. The script
-    also compares them with the doors CCC really gates, so a new gated door cannot stay unnamed unnoticed."""
-    tree = ast.parse(EVIDENCE.read_text(encoding="utf-8"))
-    policy = {t.id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
-              for t in n.targets if isinstance(t, ast.Name) and t.id in ("WRITES_A_DOCUMENT", "WRITES_NO_DOCUMENT")}
-    assert set(policy) == {"WRITES_A_DOCUMENT", "WRITES_NO_DOCUMENT"}
-    assert policy["WRITES_A_DOCUMENT"] == ("ingest", "record")
-    assert set(policy["WRITES_NO_DOCUMENT"]) == {"derive", "infer", "interpret", "record_external_finding", "discover",
-                                                 "detect_road_sign", "record_road_sign", "attach_evidence", "relate"}
-    assert not set(policy["WRITES_A_DOCUMENT"]) & set(policy["WRITES_NO_DOCUMENT"])
+    """The write reader's two lists are policy. They are Spine's, locked by its tests/test_policy.py at the commit the
+    workflow pins. The script keeps no copy, and still compares them with the doors CCC really gates."""
     text = EVIDENCE.read_text(encoding="utf-8")
-    assert "ccc_doors_all_named()" in text and "def ccc_gated_doors" in text and "__wrapped__" in text
+    assert {"reads_write", "ccc_doors_all_named"} <= _from_spine(text)
+    assert not _defines(text) & {"WRITES_A_DOCUMENT", "WRITES_NO_DOCUMENT", "reads_write", "ccc_gated_doors",
+                                 "ccc_doors_all_named"}
+    assert "ccc_doors_all_named()" in text
 
 
 def test_the_evidence_script_builds_its_kernel_with_an_evidence_guard_that_checks_where_a_record_came_from():
-    """The evidence guard is policy, pinned here so changing what it checks is a change made in review. A decision
-    guard cannot do this job (the evidence must exist before any decision does), so the guard checks provenance."""
+    """The evidence guard is policy. It is Spine's, locked by its tests at the commit the workflow pins; the script
+    keeps no copy, and its honest kernel is the one Spine builds."""
     text = EVIDENCE.read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    guard = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "tie_evidence_guard")
-    body = ast.get_source_segment(text, guard)
-    for required in ("evidence_id in produced", "EvidenceKind.SOURCE_OBSERVATION", '"source_id"', '"source_sha256"'):
-        assert required in body, required
+    assert "tie_evidence_guard" in _from_spine(text) and "tie_evidence_guard" not in _defines(text)
     assert "evidence_guard=tie_evidence_guard(" in text
+    assert "spine_kernel_root(evidence, source_id, text, root_guard=" in text
 
 
 def _chain_imports():
@@ -245,14 +251,12 @@ def test_the_evidence_script_binds_each_permission_to_its_seat_and_to_the_requir
 
 
 def test_the_evidence_guard_compares_the_whole_record_with_what_tie_s_translation_gives_for_that_id():
-    """Policy, pinned so loosening it is a change made in review: a record under a real TIE id must equal the one
-    `kernel_evidence` builds, apart from when it was added. Checking some fields lets an id be taken first with false
-    metadata, because the registry keeps the first record under an id and refuses the honest one as a duplicate."""
+    """The whole-record comparison is Spine's, locked by its tests at the commit the workflow pins. What can be held
+    here: the script takes the guard and the one translation from there, and writes no looser copy of either."""
     text = EVIDENCE.read_text(encoding="utf-8")
-    guard = next(n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == "tie_evidence_guard")
-    body = ast.get_source_segment(text, guard)
-    for required in ("kernel_evidence(", "whole(record) == whole(expected[record.evidence_id])", '!= "created_at"'):
-        assert required in body, required
+    names = {"tie_evidence_guard", "kernel_evidence", "TieEvidenceGuard"}
+    assert names <= _from_spine(text)
+    assert not names & _defines(text)
 
 
 def test_the_evidence_script_accepts_only_the_guards_it_builds_and_requires_a_ccc_permission():
@@ -287,7 +291,7 @@ def test_the_evidence_script_gives_every_decision_a_lifetime_and_checks_the_evid
     assert [d.id for d in decide.args.defaults if isinstance(d, ast.Name)] == ["SPINE_TTL"]
     decides = [c for c in ast.walk(decide) if isinstance(c, ast.Call) and getattr(c.func, "attr", "") == "decide"]
     assert len(decides) == 1 and any(k.arg == "ttl" for k in decides[0].keywords)
-    assert "added_by_now(record.created_at)" in ast.get_source_segment(text, functions["tie_evidence_guard"])
+    assert "tie_evidence_guard" in _from_spine(text) and "tie_evidence_guard" not in functions
 
 
 def test_every_spine_scenario_declares_an_expect_and_none_is_a_plain_string():
@@ -371,3 +375,8 @@ def test_the_evidence_scripts_reader_binding_and_gate_type_tables_name_exactly_t
     required = set(_required_seats(EVIDENCE)[0]) - {"CNS:same_subject"}
     assert "TIE:tie_intake" in required
     assert keys("READERS") == keys("BINDINGS") == keys("GATE_TYPES") == required
+
+
+def test_the_job_runs_spine_at_one_exact_commit_so_a_change_there_arrives_only_through_review():
+    step = WORKFLOW.split("/Spine\n", 1)[1].split("\n      - ", 1)[0]
+    assert re.search(r"(?m)^          ref: [0-9a-f]{40}$", step)

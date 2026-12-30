@@ -62,6 +62,12 @@ The inspection result: the row an inspector hands back, and what is done with on
 
 ## [Unreleased]
 
+- Steps 1 to 5 (the evidence spine chain takes its hand-offs from Spine): `chains/evidence_spine.py` imports the TIE to
+  kernel, kernel to gateway and document to CCC steps and five seat readings from Spine, checked out at one exact commit.
+  It keeps the TIE intake seat and the weakened kernels. Five tests in `tests/test_chains.py` that read the script's
+  source now assert that it takes those rules from Spine and keeps no copy; the rules are locked in Spine's
+  `tests/test_policy.py`. A sixth, new test holds the pin. `scripts/spine_load/flood.py` loads the script as
+  `evidence_spine`, since `spine` is now a package.
 - Step 3 (words only): the README says that an approval is compared with the item it was given for only under `strict_binding=True`, that single use covers guards and not receipts, and what `ccc_admission` accepts without an `attestation_key`; `COMPOSITION_IMPLEMENTATION_STATUS.md` no longer says that the retired `LibraryComposer` prevents reuse or that its `converged` covers every step.
 - Step 2 (a recheck is never weaker than the admission): `AdmissionReceipt.attested` (default False) records whether the item was admitted with an `attestation_key`; `recheck` answers TERMINAL_BREACH, and `use` raises, when such an item is asked about without a key. Additive for items admitted without one. Pre-existing tests edited: none.
 - Step 1 (the agreement seat is CNS's own): `SuperGate` refuses a gate seated by hand as `CNS:same_subject` on every roster; before, only a roster with `same_subject` readers refused it. `build_receipt` refuses a decision that lists that seat and records no agreed subject. Another gate under the `CNS` name may still be seated. Pre-existing tests edited: none.
