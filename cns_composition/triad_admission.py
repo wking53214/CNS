@@ -22,7 +22,8 @@ RECEIPTS: ADMITTED IS NOT FOREVER
 it was admitted kept being used: nothing asked again. `admit_with_receipts`
 returns an `AdmissionReceipt` per item instead, carrying the verdict that
 admitted it, and `use(receipt, lookup)` asks CCC again at the moment of use and
-returns the item only if it still passes (with the same key, if one was used).
+returns the item only if it still passes. An item admitted with an
+`attestation_key` is refused when it is asked about again without one.
 `recheck` is the same question without raising. The recheck is the guarantee;
 the receipt only says what was admitted and why.
 
@@ -62,6 +63,8 @@ class AdmissionReceipt:
     output: TriadOutput
     verdict: GateResult
     source: str = SOURCE
+    #: Whether the admission checked the handoff's stamp with a key. `recheck` and `use` then need a key too.
+    attested: bool = False
 
 
 def _binds(receipt: AdmissionReceipt) -> bool:
@@ -97,7 +100,7 @@ def admit_with_receipts(
         while True:
             result = gate.check(candidate)
             if result.outcome is GateOutcome.PASS:
-                receipts.append(AdmissionReceipt(candidate, result, source))
+                receipts.append(AdmissionReceipt(candidate, result, source, attestation_key is not None))
                 break
             if result.outcome is not GateOutcome.RETRY:
                 raise UnrecordedTriadOutput(result)
@@ -128,7 +131,8 @@ def admit_candidates(
 def recheck(receipt: AdmissionReceipt, lookup: RecordLookup, *,
             attestation_key: Optional[bytes] = None) -> GateResult:
     """Ask CCC again about an admitted item. A receipt whose verdict is not a PASS bound to its own item is a
-    TERMINAL_BREACH without asking: it was not issued by an admission."""
+    TERMINAL_BREACH without asking: it was not issued by an admission. So is a receipt admitted with a key and asked
+    about without one: a second look is never weaker than the first."""
     if not isinstance(receipt, AdmissionReceipt):
         raise TypeError(f"recheck takes an AdmissionReceipt; got {type(receipt).__name__}")
     named = receipt.source if isinstance(receipt.source, str) and receipt.source else SOURCE
@@ -136,6 +140,9 @@ def recheck(receipt: AdmissionReceipt, lookup: RecordLookup, *,
     if not _binds(receipt):
         return GateResult(gate=gate.name, position=gate.position, outcome=GateOutcome.TERMINAL_BREACH,
                           reason="the receipt's verdict is not a pass bound to its own item, so it admitted nothing")
+    if receipt.attested and attestation_key is None:
+        return GateResult(gate=gate.name, position=gate.position, outcome=GateOutcome.TERMINAL_BREACH,
+                          reason="this item was admitted with an attestation_key, so asking again needs one too")
     return gate.check(receipt.output)
 
 

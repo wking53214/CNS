@@ -101,3 +101,22 @@ def test_retry_hands_off_then_issues_the_receipt():
 
     (receipt,) = admit_with_receipts([ITEM], hand_off=hand_off, lookup=store, guard=ResubmissionGuard())
     assert calls == [1] and isinstance(receipt, AdmissionReceipt)
+
+
+def test_an_item_admitted_with_a_key_is_not_rechecked_without_one():
+    good = handoff_stamp(KEY, source=SOURCE, candidate_id="c1", text_digest=text_digest(ITEM.text))
+    store = Store(stamps=(good,))
+    (receipt,) = admitted(store, attestation_key=KEY)
+    assert receipt.attested
+    result = recheck(receipt, store)
+    assert result.outcome is GateOutcome.TERMINAL_BREACH and "needs one too" in result.reason
+    with pytest.raises(UnrecordedTriadOutput, match="needs one too"):
+        use(receipt, store)
+
+
+def test_an_item_admitted_without_a_key_says_so_and_may_be_rechecked_with_one():
+    good = handoff_stamp(KEY, source=SOURCE, candidate_id="c1", text_digest=text_digest(ITEM.text))
+    store = Store(stamps=(good,))
+    (receipt,) = admitted(store)
+    assert not receipt.attested
+    assert use(receipt, store) == ITEM and use(receipt, store, attestation_key=KEY) == ITEM

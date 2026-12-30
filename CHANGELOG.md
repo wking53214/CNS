@@ -37,6 +37,7 @@ The inspection result: the row an inspector hands back, and what is done with on
 
 ## [Unreleased]
 
+- Step 2 (a recheck is never weaker than the admission): `AdmissionReceipt.attested` (default False) records whether the item was admitted with an `attestation_key`; `recheck` answers TERMINAL_BREACH, and `use` raises, when such an item is asked about without a key. Additive for items admitted without one. Pre-existing tests edited: none.
 - Step 1 (the agreement seat is CNS's own): `SuperGate` refuses a gate seated by hand as `CNS:same_subject` on every roster; before, only a roster with `same_subject` readers refused it. `build_receipt` refuses a decision that lists that seat and records no agreed subject. Another gate under the `CNS` name may still be seated. Pre-existing tests edited: none.
 - Step 4 (the merged heads): the same three files name the merge commits of the v4.5.1 pull requests (SWIZZLE 4588abb, ASSAY 853567e, JUDGE 89b6d6a, DRAFTER bc06ed0, BURNISH 3b2e35a, WATCHER_MCU 84b836d), written by `python -m cns_composition.repin --converge`. The code at each is what step 3 named.
 - Step 3 (the circuit on v4.5.1): `contracts/warden-stack.json`, `contracts/install-stack.txt` and `contracts/released-seats.json` name the commits that pin CNS v4.5.1, written by `python -m cns_composition.repin --converge` (ghost_tools 2a550dd and WARDEN 2911c47 among them).
