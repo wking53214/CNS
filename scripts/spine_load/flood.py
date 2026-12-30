@@ -19,10 +19,10 @@ import logging
 logging.disable(logging.CRITICAL)
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location(
-    "spine", os.path.join(HERE, "..", "..", "chains", "evidence_spine.py")
+    "evidence_spine", os.path.join(HERE, "..", "..", "chains", "evidence_spine.py")
 )
 spine = importlib.util.module_from_spec(spec)
-sys.modules["spine"] = spine
+sys.modules["evidence_spine"] = spine
 spec.loader.exec_module(spine)
 
 
