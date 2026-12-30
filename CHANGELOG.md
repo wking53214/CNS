@@ -31,6 +31,10 @@ Breaking. The checks a caller had to ask for are what it gets, and the weaker mo
 
 - Step 1 (decision rules): `strict_problems` and `strict_root` take `decision_rule` and `require_decision_rule` (both off by default). With the verifier's own rules, a Decision must carry its rule's verdict and cite exactly its rule's locks, and each lock must be recorded open or closed as the rule requires. This closes recorded gap C1 for a verifier that holds the rules. Six `rules:` scenarios (209 in all) and `cns_composition/tests/test_spine_trace_rules.py`.
 
+### Changed
+
+- Step 1 (spine re-pin): `contracts/spine-manifest.json` moves only `interconnected_alpha`, from ad5bd37 to 8705bbb (the pediatric pack declares every limit it applies; its detections are unchanged). Zeta, beta and delta stay where they were.
+
 ### Pre-existing tests edited, by step
 
 - Step 4, a reader for every seat, or the opt-out by name, and no assertion changed: `test_super_gate`, `test_decision_guard`, `test_decision_receipt`, `test_gate_types`, `test_roster_enforcement`, `test_decision_evidence_binding`, `test_chain_fail_closed`. In `test_roster_enforcement` the lenient gate of the recorded roster gap now binds the candidate it was handed, so the gap is still shown under the new default.
