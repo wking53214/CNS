@@ -15,7 +15,7 @@ from cns.gate import GatePosition
 
 from cns_composition.decision_guard import DecisionGuard
 from cns_composition.super_gate import Judged, SuperGate
-from cns_composition.tests.test_super_gate import FakeGate, reads
+from cns_composition.tests.test_super_gate import FakeGate, bindings, reads
 
 A, OM = GatePosition.ALPHA, GatePosition.OMEGA
 DOOR, JUDGE = "Governance_Gateway:door", "DIT:judge"
@@ -31,7 +31,8 @@ class RealJudge(FakeGate):
 
 def roster(door=None, judge=None, **kwargs):
     seats = [("Governance_Gateway", door or RealDoor("door", A)), ("DIT", judge or RealJudge("judge", OM))]
-    return SuperGate(seats, required=(DOOR, JUDGE, "CNS:same_subject"), same_subject={DOOR: reads, JUDGE: reads}, **kwargs)
+    return SuperGate(seats, required=(DOOR, JUDGE, "CNS:same_subject"), same_subject={DOOR: reads, JUDGE: reads},
+                     binding_of=bindings(DOOR, JUDGE), **kwargs)
 
 
 ALL = {DOOR: lambda gate: isinstance(gate, RealDoor), JUDGE: lambda gate: isinstance(gate, RealJudge)}

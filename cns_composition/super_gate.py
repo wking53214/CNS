@@ -201,8 +201,8 @@ class Decision:
     #: decided this is a decision FOR), or "" when it was given none. CNS does not read it, it only carries it: the
     #: root and the proof cover it, so it cannot be moved to another context after issue.
     context_digest: str = ""
-    #: Whether the roster was built with `strict_binding=True`, so every PASS was checked against the candidate its own
-    #: seat was handed. False means some seat's verdict was taken as the gate bound it. The proof covers it, the root
+    #: Whether the roster was built with `strict_binding` (the default), so every PASS was checked against the candidate
+    #: its own seat was handed. False means some seat's verdict was taken as the gate bound it. The proof covers it, the root
     #: does not (no root changes), so it is an in-process fact a guard can ask for, not part of a portable decision.
     strict_binding: bool = False
     #: Whether the roster was built with `gate_types` covering every seat, so each seated gate passed the builder's own
@@ -331,7 +331,9 @@ class SuperGate:
 
     `binding_of` maps seats to a reader of what that seat's verdict must be bound to for the candidate it was given,
     as (subject, digest). A PASS bound to anything else is a breach, so a gate that ignores its input cannot pass it
-    with an unrelated fingerprint. With `strict_binding=True` every seat must have a reader.
+    with an unrelated fingerprint. Every seat must have a reader, or the roster is refused, unless the builder passes
+    `strict_binding=False`; a decision from such a roster gets no receipt, and a guard refuses it unless it was built
+    to accept one. A reader must work its answer out from the candidate: one that returns a fixed value checks nothing.
 
     `gate_types` maps seats to a predicate the builder supplies for what kind of gate belongs there (an isinstance check
     on the real class, for example). A seated gate that does not pass its predicate, a predicate that raises and an
@@ -346,7 +348,7 @@ class SuperGate:
 
     def __init__(self, seats: Iterable[Seat], *, required: Iterable[str],
                  require_complete: bool = True, same_subject: Optional[Mapping[str, SubjectOf]] = None,
-                 binding_of: Optional[Mapping[str, BindingOf]] = None, strict_binding: bool = False,
+                 binding_of: Optional[Mapping[str, BindingOf]] = None, strict_binding: bool = True,
                  gate_types: Optional[Mapping[str, Callable[[object], bool]]] = None,
                  clock: Callable[[], float] = time.time) -> None:
         if not callable(clock):
@@ -399,12 +401,6 @@ class SuperGate:
         if off or SUBJECT_SEAT in self._binding_of:
             raise ValueError("binding_of names seat(s) not on the roster or added by the super gate: "
                              + ", ".join(off or [SUBJECT_SEAT]))
-        self._strict_binding = strict_binding
-        if strict_binding:
-            unread = sorted(set(keys) - {SUBJECT_SEAT} - set(self._binding_of))
-            if unread:
-                raise ValueError("strict_binding needs a binding reader for every seat; none for: "
-                                 + ", ".join(unread))
         self._gate_types_checked = False
         if gate_types is not None:
             types = dict(gate_types)
@@ -426,6 +422,15 @@ class SuperGate:
         if missing:
             raise ValueError("the roster lacks required seat(s), refusing to decide without them: "
                              + ", ".join(missing))
+        if not isinstance(strict_binding, bool):  # an unset setting handed through is not an opt-out
+            raise ValueError("strict_binding must be True or False")
+        self._strict_binding = strict_binding
+        if strict_binding:
+            unread = sorted(set(keys) - {SUBJECT_SEAT} - set(self._binding_of))
+            if unread:
+                raise ValueError("strict_binding needs a binding reader for every seat; none for: "
+                                 + ", ".join(unread) + ". Name what each verdict must be bound to in binding_of, or "
+                                 "pass strict_binding=False to take the verdicts on their gates' word")
 
     @property
     def seats(self) -> Tuple[str, ...]:

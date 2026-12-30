@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cns_composition import decision_receipt as dr
 from cns_composition.decision_receipt import ReceiptRefused, build_receipt, key_id_of, signed_bytes
 from cns_composition.super_gate import SuperGate, _proof
-from cns_composition.tests.test_super_gate import FakeGate, reads
+from cns_composition.tests.test_super_gate import FakeGate, bindings, reads
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = json.loads((ROOT / "contracts" / "decision-receipt-vectors.json").read_text(encoding="utf-8"))
@@ -62,7 +62,7 @@ def decide(clock=None, ttl=3600, door=GateOutcome.PASS, digest=DIGEST, context=N
     seats = [("Governance_Gateway", FakeGate("door", A, door)), ("DIT", FakeGate("judge", OM))]
     given = {DOOR: ("doc-1", digest), JUDGE: ("doc-1", digest)}
     return SuperGate(seats, required=(DOOR, JUDGE, "CNS:same_subject"), same_subject={DOOR: reads, JUDGE: reads},
-                     clock=clock).decide(given, ttl=ttl, context=context)
+                     binding_of=bindings(DOOR, JUDGE), clock=clock).decide(given, ttl=ttl, context=context)
 
 
 class Bound(FakeGate):
@@ -79,9 +79,10 @@ class Bound(FakeGate):
 def plain_decision(clock=None, ttl=3600, digests=("same", "same")):
     """A roster with no `same_subject` check, so the decision records no `subject`; the subject is what the verdicts bind."""
     clock = clock or Clock(NOW)
-    seats = [("Governance_Gateway", Bound("door", A, subject_digest({"d": digests[0]}))),
-             ("DIT", Bound("judge", OM, subject_digest({"d": digests[1]})))]
-    return SuperGate(seats, required=(DOOR, JUDGE), clock=clock).decide({DOOR: "x", JUDGE: "x"}, ttl=ttl)
+    door, judge = (subject_digest({"d": d}) for d in digests)
+    seats = [("Governance_Gateway", Bound("door", A, door)), ("DIT", Bound("judge", OM, judge))]
+    return SuperGate(seats, required=(DOOR, JUDGE), clock=clock,
+                     binding_of={DOOR: lambda c: ("door", door), JUDGE: lambda c: ("judge", judge)}).decide({DOOR: "x", JUDGE: "x"}, ttl=ttl)
 
 
 def parse(wire):
@@ -216,7 +217,8 @@ def test_a_decision_made_for_a_context_is_refused_for_now():
 def test_a_decision_that_lists_the_agreement_seat_but_records_no_subject_is_refused():
     # No roster issues one, so the proof is remade here: the receipt does not rest on the roster's refusal alone.
     d = decide()
-    d = dataclasses.replace(d, subject=None, proof=_proof(d.run, d.root, None, d.nonce, d.issued_at, d.expires_at))
+    d = dataclasses.replace(d, subject=None, proof=_proof(d.run, d.root, None, d.nonce, d.issued_at, d.expires_at,
+                                                            strict_binding=d.strict_binding))
     assert d.issued and d.allowed
     with pytest.raises(ReceiptRefused, match="records no agreed subject"):
         make(d)

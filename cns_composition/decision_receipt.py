@@ -32,7 +32,8 @@ THE FORMAT (version 1, 193 bytes, fixed length, nothing optional)
 WHAT IT REFUSES, and why
 
   A value that is not a `Decision`; a decision this process did not issue (copied, hand built or edited after issue: `issued`);
-  one that is not `allowed`; one made for a context (the issuer's root recompute has no context entry yet, so its receipt would be
+  one that is not `allowed`; one whose roster was built with `strict_binding=False` (its verdicts were not checked against what
+  their seats were handed, and the receipt has no field to say so); one made for a context (the issuer's root recompute has no context entry yet, so its receipt would be
   refused as a root mismatch even though the decision is genuine; refusing here says so honestly); one that lists
   `CNS:same_subject` but records no agreed subject (the comparison that seat names did not run); one whose subject digest is not
   64 lowercase hex characters, or whose verdicts do not all bind one subject digest (when the roster recorded no subject); one with
@@ -167,6 +168,9 @@ def build_receipt(decision: Decision, sign: Callable[[bytes], bytes], key_id: by
         raise ReceiptRefused("this decision was not issued by this process, or was edited after issue")
     if not decision.allowed:
         raise ReceiptRefused("this decision is not allowed")
+    if not decision.strict_binding:  # the receipt has no field for it, so its reader could not tell
+        raise ReceiptRefused("this decision's roster did not check each verdict against its own candidate "
+                             "(strict_binding=False)")
     if decision.context_digest:
         raise ReceiptRefused("this decision was made for a context; receipts for those are not supported yet")
     if SUBJECT_SEAT in decision.seats and decision.subject is None:
