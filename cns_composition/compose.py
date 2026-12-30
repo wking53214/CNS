@@ -5,6 +5,7 @@ gap is unavoidable. Translates only at system boundaries where outcome models di
 
 
 Superseded by SuperGate / run_chain: the supported path is `super_gate.py` over `gate_chain.py`, and this module is kept for reference only.
+Building a `Composer` is refused unless the caller passes `legacy=True`.
 """
 
 from __future__ import annotations
@@ -58,14 +59,18 @@ class Composer:
     """Orchestrates composition of SWIZZLE, ghost_tools, and WIZZLE.
 
     Usage:
-        composer = Composer()
+        composer = Composer(legacy=True)
         trace = composer.run_cycle(
             composition=[SystemName.SWIZZLE, SystemName.GHOST_TOOLS, SystemName.SWIZZLE],
             subject={"repo": "example_repo", "commit": "abc123"}
         )
     """
 
-    def __init__(self):
+    def __init__(self, *, legacy: bool = False):
+        if legacy is not True:
+            raise RuntimeError(
+                "Composer is retired and is not built: use cns_composition.super_gate.SuperGate over "
+                "gate_chain.run_chain. Pass legacy=True only to study the old behaviour.")
         self.steps: List[CompositionStep] = []
 
     def run_cycle(

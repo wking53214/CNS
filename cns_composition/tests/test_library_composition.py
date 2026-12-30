@@ -20,7 +20,7 @@ from cns_composition.adapters import (
 def legacy_composer():
     """Construct the retired composer while explicitly asserting its warning."""
     with pytest.warns(DeprecationWarning, match="SuperGate"):
-        return LibraryComposer()
+        return LibraryComposer(legacy=True)
 
 
 class TestAdapterRegistration:

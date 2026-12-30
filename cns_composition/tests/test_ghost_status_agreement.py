@@ -27,7 +27,7 @@ from cns_composition.herald_passthrough import (
 def legacy_composer():
     """Construct the retired composer while explicitly asserting its warning."""
     with pytest.warns(DeprecationWarning, match="SuperGate"):
-        return LibraryComposer()
+        return LibraryComposer(legacy=True)
 
 
 GHOST_TOOLS_OWN_TABLE = {
@@ -58,7 +58,7 @@ def test_the_library_composer_agrees_with_ghost_tools(status, expected):
 @pytest.mark.parametrize("status,expected", sorted(GHOST_TOOLS_OWN_TABLE.items()))
 def test_the_single_composer_agrees_with_ghost_tools(status, expected):
     step = SingleStep(system=SystemName.GHOST_TOOLS, output_outcome=status)
-    assert Composer()._canonicalize_final_outcome(step) is expected
+    assert Composer(legacy=True)._canonicalize_final_outcome(step) is expected
 
 
 def test_an_unverified_claim_is_never_a_breach_in_any_table():
