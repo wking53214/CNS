@@ -22,7 +22,9 @@ permission used, `abort()` gives it back so that an honest retry of the same cal
 happened. A hook that never calls either leaves the permission used, as before.
 
 One decision opens one action: every decision carries a nonce, and the first guard authorized with it spends the nonce
-for the whole process. A second guard handed the same decision, however fresh, is refused. That is in-process only:
+for the whole process. A second guard handed the same decision, however fresh, is refused. A signed receipt
+(`decision_receipt.build_receipt`) is a use too and spends the same nonce, so a decision opens a guard or gets a
+receipt, never both: something that needs both needs two decisions. That is in-process only:
 the spent set lives in this module, so two processes can each spend the same decision.
 
 WHERE ONE USE HOLDS, AND WHAT A DEPLOYMENT MUST DO ABOUT IT
@@ -93,10 +95,20 @@ from .super_gate import Decision, Judged, digest_context
 
 __all__ = ["DecisionGuard"]
 
-#: Nonces of decisions some guard in this process was authorized with, taken under the lock so two guards racing for
-#: one decision cannot both win. Kept for the life of the process.
+#: Nonces of decisions some guard in this process was authorized with or a receipt was made for, taken under the lock so
+#: two uses racing for one decision cannot both win. Kept for the life of the process.
 _SPENT: Set[str] = set()
 _SPENT_LOCK = threading.Lock()
+
+
+def spend(nonce: str) -> bool:
+    """Use a decision up: True for the first caller in this process, False for every later one. The check and the mark
+    are one step. Not exported: it takes any nonce, so only a caller that checked the decision first may use it."""
+    with _SPENT_LOCK:
+        if nonce in _SPENT:
+            return False
+        _SPENT.add(nonce)
+        return True
 
 
 class DecisionGuard:
@@ -196,7 +208,7 @@ class DecisionGuard:
         decision unspent, unless the decision was issued by a SuperGate, is allowed, carries a subject, binds its own
         root, has not expired, covers every seat in `expected_seats`, came from a strict roster
         unless this guard was built not to ask, and was made for `expected_context` when this
-        guard has them, has not already authorized a guard, and this guard has not been authorized."""
+        guard has them, has not already authorized a guard or been given a receipt, and this guard has not been authorized."""
         if self._approved is not None:
             raise ValueError("this guard was already authorized; one guard serves one decision")
         if not decision.allowed:
@@ -224,10 +236,9 @@ class DecisionGuard:
         if self._expected_context and decision.context_digest != self._expected_context:
             raise ValueError("the decision was made for a different context than this action, or for none")
         bound_to = self._seat_binding(decision)
-        with _SPENT_LOCK:
-            if decision.nonce in _SPENT:
-                raise ValueError("this decision has already authorized a guard; one decision opens one action")
-            _SPENT.add(decision.nonce)
+        if not spend(decision.nonce):
+            raise ValueError("this decision has already authorized a guard or been given a receipt; one decision opens "
+                             "one action")
         self._approved = decision.subject
         self._bound_to = bound_to
         self._expires_at = decision.expires_at

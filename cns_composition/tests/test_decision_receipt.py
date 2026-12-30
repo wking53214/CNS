@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from cns_composition import decision_receipt as dr
+from cns_composition.decision_guard import DecisionGuard
 from cns_composition.decision_receipt import ReceiptRefused, build_receipt, key_id_of, signed_bytes
 from cns_composition.super_gate import SuperGate, _proof
 from cns_composition.tests.test_super_gate import FakeGate, bindings, reads
@@ -318,13 +319,13 @@ def test_the_cns_package_is_untouched_by_this_module():
     assert dr.__name__ == "cns_composition.decision_receipt"
 
 
-# ------------------------------------------------------------------- one receipt per decision
+# ------------------------------------------------------------------- one use per decision
 
 def test_a_decision_gets_one_receipt_and_a_fresh_decision_gets_its_own():
     decision = decide()
     assert len(make(decision)) == 193
     for _ in range(3):
-        with pytest.raises(ReceiptRefused, match="already made"):
+        with pytest.raises(ReceiptRefused, match="already used"):
             make(decision)
     assert len(make(decide())) == 193
 
@@ -332,7 +333,7 @@ def test_a_decision_gets_one_receipt_and_a_fresh_decision_gets_its_own():
 def test_a_copy_of_the_decision_does_not_get_a_second_receipt():
     decision = decide()
     make(decision)
-    with pytest.raises(ReceiptRefused, match="already made"):
+    with pytest.raises(ReceiptRefused, match="already used"):
         make(dataclasses.replace(decision))
     with pytest.raises(ReceiptRefused, match="not issued"):
         make(dataclasses.replace(decision, nonce="0" * 32))
@@ -372,5 +373,66 @@ def test_a_signer_that_failed_may_have_signed_so_the_decision_is_used():
 
     with pytest.raises(ReceiptRefused, match="signer failed"):
         make(decision, sign=broken)
-    with pytest.raises(ReceiptRefused, match="already made"):
+    with pytest.raises(ReceiptRefused, match="already used"):
         make(decision)
+
+
+def a_guard(**kw):
+    return DecisionGuard(reads, clock=Clock(NOW), **kw)
+
+
+def test_a_decision_that_opened_a_guard_gets_no_receipt_whatever_became_of_the_guard():
+    decision, guard, asked = decide(), a_guard(), []
+
+    def sign(data):
+        asked.append(data)
+        return signer()(data)
+
+    guard.authorize(decision)
+    for step in (lambda: None, lambda: guard(("doc-1", DIGEST)), guard.abort):
+        step()
+        with pytest.raises(ReceiptRefused, match="already used"):
+            make(decision, sign=sign)
+    assert asked == []
+
+
+def test_a_decision_that_got_a_receipt_opens_no_guard():
+    decision, guard = decide(), a_guard()
+    make(decision)
+    with pytest.raises(ValueError, match="been given a receipt"):
+        guard.authorize(decision)
+    assert not guard.authorized and guard(("doc-1", DIGEST)) is False
+
+
+def test_a_refusal_by_one_leaves_the_decision_for_the_other():
+    for_guard, for_receipt = decide(), decide()
+    with pytest.raises(ReceiptRefused, match="in the future"):
+        make(for_guard, clock=Clock(NOW - 5))
+    guard = a_guard()
+    guard.authorize(for_guard)
+    assert guard(("doc-1", DIGEST)) is True
+    with pytest.raises(ValueError, match="roster lacks"):
+        a_guard(expected_seats=("DGK:perimeter",)).authorize(for_receipt)
+    assert len(make(for_receipt)) == 193
+
+
+def test_guards_and_receipts_racing_for_one_decision_get_one_use_between_them():
+    decision, start, won = decide(), threading.Barrier(16), []
+
+    def use(n):
+        start.wait()
+        try:
+            if n % 2:
+                make(decision)
+            else:
+                a_guard().authorize(decision)
+            won.append(n)
+        except ValueError:  # ReceiptRefused is one
+            pass
+
+    threads = [threading.Thread(target=use, args=(n,)) for n in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(won) == 1

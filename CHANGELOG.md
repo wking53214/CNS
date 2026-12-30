@@ -24,7 +24,8 @@ Breaking. The checks a caller had to ask for are what it gets, and the weaker mo
 - Step 4 (strict binding by default): `SuperGate(strict_binding=)` and `DecisionGuard(require_strict_binding=)` default to True and take only True or False. Every seat needs a `binding_of` reader or the roster is refused, naming the seats; a missing required seat is still the refusal reported first. `build_receipt` refuses a decision whose roster was built with `strict_binding=False`, so a receipt means every verdict was checked against its own candidate. `chains/full_chain.py` and `chains/ecology_answer.py` gained their readers, made from the digest functions the repositories export; `chains/evidence_spine.py` already had them.
 - Step 5 (the CCC door needs a key): `attestation_key` has no default on `CccRecordGate`, `admit`, `GuardedCccRecordGate`, `guarded_admit`, `admit_candidates`, `admit_with_receipts`, `recheck` and `use`. `ACCEPT_UNVERIFIED_RECORD_KEEPER`, a value of its own type, takes the record keeper's word on purpose; None and unset settings are a ValueError. `AdmissionReceipt.attested` says which it was.
 - Step 6 (the retired composers): `LibraryComposer()` and `Composer()` raise a RuntimeError that names `SuperGate`, unless the caller passes `legacy=True`. Both modules stay importable.
-- Step 7 (one receipt per decision): `build_receipt` refuses a second receipt for a decision. The decision is marked under a lock just before the signer is asked, so a refusal before that does not use it and a signer that fails does. What a `DecisionGuard` did with the decision is counted apart.
+- Step 7 (one receipt per decision): `build_receipt` refuses a second receipt for a decision. The decision is marked under a lock just before the signer is asked, so a refusal before that does not use it and a signer that fails does. Step 9 makes this one use in all.
+- Step 9 (one use per decision, the owner's decision of 2026-12-30): a receipt and a `DecisionGuard` share one list of used decisions, so a decision opens one guard or gets one receipt, never both. An action that needs both needs two decisions. The list is the issuing process's own, as before.
 
 ### Pre-existing tests edited, by step
 
@@ -32,6 +33,7 @@ Breaking. The checks a caller had to ask for are what it gets, and the weaker mo
 - Step 5, the opt-out by name, and no assertion changed: `test_ccc_admission`, `test_ccc_admission_source`, `test_ccc_admission_stamp`, `test_guarded_admission`, `test_guarded_admission_source`, `test_triad_admission`, `test_admission_receipts`, `test_admission_receipts_source`.
 - Step 6, the switch: `test_composer_refuses`, `test_ghost_status_agreement`, `test_library_composition`, `test_swizzle_verdict_agreement`, `test_adapters_runner`. In `test_library_composer_retired`, "building one warns" became "building one is refused", with the warning kept under the switch.
 - Step 7: in `test_decision_receipt`, the test that every receipt has its own nonce takes each receipt from a fresh decision.
+- Step 9: none that predates this release.
 - Step 8 (version and docs): `tests/public_shape.json` records the new version and nothing else.
 
 ### Checked

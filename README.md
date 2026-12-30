@@ -628,10 +628,10 @@ Reading the same document is not the same as being the same object, so a guard c
 spent on another with the same source and text. Use the digest function the seat's own repository exports as
 `binding_of`, and pass `expected_seats` so a decision from a roster that lacks the seats you require, such as a short
 roster of gates that pass anything, cannot open it. `expected_seats` checks seat names, not what stands behind a
-name. One use means one yes: the guard answers under a lock. A decision
-also gets one receipt (`build_receipt`, below). The two are counted apart: a
-decision that opened a guard can still get its one receipt. How often one
-receipt is honoured is up to the issuer that reads it. A guard protects
+name. One use means one yes: the guard answers under a lock. A signed
+receipt (`build_receipt`, below) is a use too: a decision opens one guard or gets
+one receipt, never both, so an action that needs both needs two decisions. That
+is counted inside the process that issued the decision. How often one receipt is honoured is up to the issuer that reads it. A guard protects
 the kernels built with it. A roster can insist on that: seat the kernel's root
 gate with `require_guard=True` and a kernel built without a guard gets no
 approval. Add `require_evidence_guard=True` and a kernel whose registry takes evidence
@@ -641,7 +641,7 @@ still not stopped.
 A decision's proof is an HMAC under a key that never leaves the process, so another process cannot check it.
 `cns_composition.decision_receipt.build_receipt(decision, sign, key_id, receipt_life_s=...)` is how a decision crosses that
 line: for a decision this process issued, that is allowed, came from a roster with strict binding, has an expiry, was not made for
-a context and has had no receipt yet, it writes a
+a context and has not been used, it writes a
 193-byte statement (CNS decided this root about this subject, between these two times) and has the caller's `sign` function
 sign it. STACK-Kernel's issuer (`CnsReceiptVerifier`) checks the receipt before it signs a capability. CNS holds no key and
 imports no crypto library for this: the signer, its key (a different one from the issuer's) and its custody are the
