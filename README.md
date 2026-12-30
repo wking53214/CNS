@@ -199,7 +199,7 @@ The table is the order the script runs, not a set of shipped handoffs. HERALD to
 HERALD's signed export itself. None of the five repositories ships the step from TIE evidence to a kernel root, or from a
 kernel root to a gateway artifact. The [Spine](https://github.com/wking53214/Spine) repository does, and the script takes
 those steps, the one from the document to CCC's attempt, and the readings for five seats from it, at the commit
-`.github/workflows/chains.yml` pins. Spine's `tests/test_policy.py` locks the rules they hold, and a change there reaches
+`.github/workflows/chains.yml` pins. Spine's own policy tests lock the rules they hold, and a change there reaches
 this script only when the pin moves. The script passes in the deployment's choices (the kernel's guard, the door's
 authority), reads TIE's intake seat itself, and builds the weakened kernels some scenarios need. Spine has no running
 service.
