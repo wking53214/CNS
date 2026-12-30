@@ -33,7 +33,8 @@ WHAT IT REFUSES, and why
 
   A value that is not a `Decision`; a decision this process did not issue (copied, hand built or edited after issue: `issued`);
   one that is not `allowed`; one made for a context (the issuer's root recompute has no context entry yet, so its receipt would be
-  refused as a root mismatch even though the decision is genuine; refusing here says so honestly); one whose subject digest is not
+  refused as a root mismatch even though the decision is genuine; refusing here says so honestly); one that lists
+  `CNS:same_subject` but records no agreed subject (the comparison that seat names did not run); one whose subject digest is not
   64 lowercase hex characters, or whose verdicts do not all bind one subject digest (when the roster recorded no subject); one with
   no expiry (a receipt must have an end); one already expired or issued after now; a `receipt_life_s` that is not a sane number
   of seconds; a signer that fails or returns anything but 64 bytes.
@@ -55,7 +56,7 @@ import secrets
 import time
 from typing import Callable, Optional
 
-from cns_composition.super_gate import Decision
+from cns_composition.super_gate import SUBJECT_SEAT, Decision
 
 __all__ = ["RECEIPT_DOMAIN", "RECEIPT_VERSION", "RECEIPT_LEN", "ReceiptRefused", "build_receipt", "encode", "key_id_of",
            "signed_bytes"]
@@ -168,6 +169,8 @@ def build_receipt(decision: Decision, sign: Callable[[bytes], bytes], key_id: by
         raise ReceiptRefused("this decision is not allowed")
     if decision.context_digest:
         raise ReceiptRefused("this decision was made for a context; receipts for those are not supported yet")
+    if SUBJECT_SEAT in decision.seats and decision.subject is None:
+        raise ReceiptRefused(f"this decision lists {SUBJECT_SEAT} but records no agreed subject")
     if decision.expires_at is None:
         raise ReceiptRefused("this decision has no expiry, and a receipt must have an end")
     subject = _hex32(_subject_digest(decision), "subject digest")

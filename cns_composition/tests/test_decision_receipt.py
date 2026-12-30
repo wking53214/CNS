@@ -20,7 +20,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from cns_composition import decision_receipt as dr
 from cns_composition.decision_receipt import ReceiptRefused, build_receipt, key_id_of, signed_bytes
-from cns_composition.super_gate import SuperGate
+from cns_composition.super_gate import SuperGate, _proof
 from cns_composition.tests.test_super_gate import FakeGate, reads
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -211,6 +211,15 @@ def test_a_decision_that_did_not_pass_is_refused(outcome):
 def test_a_decision_made_for_a_context_is_refused_for_now():
     with pytest.raises(ReceiptRefused, match="context"):
         make(decide(context={"action": "deploy"}))
+
+
+def test_a_decision_that_lists_the_agreement_seat_but_records_no_subject_is_refused():
+    # No roster issues one, so the proof is remade here: the receipt does not rest on the roster's refusal alone.
+    d = decide()
+    d = dataclasses.replace(d, subject=None, proof=_proof(d.run, d.root, None, d.nonce, d.issued_at, d.expires_at))
+    assert d.issued and d.allowed
+    with pytest.raises(ReceiptRefused, match="records no agreed subject"):
+        make(d)
 
 
 def test_a_decision_with_no_expiry_is_refused():

@@ -583,6 +583,8 @@ super gate adds `CNS:same_subject` as its first ALPHA seat and refuses the
 decision unless every named seat reads the same identity and the same digest.
 A seat that cannot be read is a refusal, not a skipped comparison. Put
 `CNS:same_subject` in `required` so that dropping the check is refused too.
+The super gate refuses a gate seated by hand under that name, whether or not the comparison is on, so the seat on a
+decision means the comparison ran.
 The readers are policy: write them beside the required roster. The check
 compares what the readers say, so it is only as honest as they are.
 `chains/evidence_spine.py` uses it across HERALD, the kernel, the gateway and CCC.

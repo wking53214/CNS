@@ -503,3 +503,18 @@ def test_binding_readers_and_the_agreement_check_work_together_under_strict_bind
                                  "DIT:judge": binds_candidate("judge")}, strict_binding=True)
     decision = gate.decide({"Governance_Gateway:door": ("doc-1", "abc"), "DIT:judge": ("doc-1", "abc")})
     assert decision.allowed and decision.subject == Judged("doc-1", "abc")
+
+
+@pytest.mark.parametrize("compared", [False, True])
+def test_the_agreement_seat_cannot_be_seated_by_hand_whether_or_not_the_comparison_is_on(compared):
+    door, judge = FakeGate("door", A), FakeGate("judge", OM)
+    readers = {"Governance_Gateway:door": reads, "DIT:judge": reads} if compared else None
+    with pytest.raises(ValueError, match="cannot be seated by hand"):
+        SuperGate([("CNS", FakeGate("same_subject", A)), ("Governance_Gateway", door), ("DIT", judge)],
+                  required=("Governance_Gateway:door", "DIT:judge", SUBJECT), same_subject=readers)
+
+
+def test_another_cns_gate_may_still_be_seated():
+    door, judge, other = FakeGate("door", A), FakeGate("judge", OM), FakeGate("other", A)
+    seats = [("CNS", other), ("Governance_Gateway", door), ("DIT", judge)]
+    assert SuperGate(seats, required=("CNS:other", "Governance_Gateway:door", "DIT:judge")).seats[0] == "CNS:other"

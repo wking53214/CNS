@@ -377,6 +377,8 @@ class SuperGate:
             absent = "alpha" if GatePosition.ALPHA not in ends else "omega"
             raise ValueError(f"the roster has no {absent} gate, so it is a stratum and not a complete gate; "
                              "pass require_complete=False if that is intended")
+        if SUBJECT_SEAT in keys:  # whether or not the comparison is on, so the seat's name always means it ran
+            raise ValueError(f"{SUBJECT_SEAT} is added by the super gate and cannot be seated by hand")
         self._subject_of = dict(same_subject) if same_subject is not None else {}
         if same_subject is not None:
             if len(self._subject_of) < 2:
@@ -386,8 +388,6 @@ class SuperGate:
             off = sorted(set(self._subject_of) - set(keys))
             if off:
                 raise ValueError("same_subject names seat(s) not on the roster: " + ", ".join(off))
-            if SUBJECT_SEAT in keys:
-                raise ValueError(f"{SUBJECT_SEAT} is added by the super gate and cannot be seated by hand")
             # Added after the completeness check above, so it never stands in for a real ALPHA gate.
             self._seats = ((SUBJECT_REPO, SubjectAgreement()),) + self._seats
             keys = [SUBJECT_SEAT] + keys
