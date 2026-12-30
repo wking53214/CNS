@@ -11,8 +11,8 @@
 # Every entry that needs CNS pins it the same way, the tag v5.0.0 (the commit 728eda653956865dd3032104d355780191fae8de),
 # because pip treats a tag URL and a commit URL as two different sources and refuses to resolve them together.
 cns @ git+https://github.com/wking53214/CNS.git@v5.0.0
-ghost-tools @ git+https://github.com/wking53214/ghost_tools@2a550dd47627b84211b68e6b80f895d485361a7a  # 1.11.0
-swizzle @ git+https://github.com/wking53214/SWIZZLE.git@b81660282f5eca730d72d297f4efbac8deae5a54  # 0.8.13
-assay @ git+https://github.com/wking53214/ASSAY.git@6c3b2245831aad60f2ef440dd51b9e88d0543d99  # 0.11.10
-warden @ git+https://github.com/wking53214/Warden.git@1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5  # 1.3.0
-judge @ git+https://github.com/wking53214/JUDGE.git@472903e975c00d61554484ce1c2d30d6290cc29e  # 0.29.0
+ghost-tools @ git+https://github.com/wking53214/ghost_tools@f2ec2f19eaf33d59ee33b4b1cf78fd06288d34a0  # 1.11.0
+swizzle @ git+https://github.com/wking53214/SWIZZLE.git@56121fb82583ba502b8b92e4e4c389a9fe8d2e4c  # 0.8.13
+assay @ git+https://github.com/wking53214/ASSAY.git@dabdfc88bb64b1de2ebceb3c7dc6f4bee453a92b  # 0.11.10
+warden @ git+https://github.com/wking53214/Warden.git@b5f2b99f9e6cdc471cb4582964f5ea1dc63bbabf  # 1.4.1
+judge @ git+https://github.com/wking53214/JUDGE.git@17fd9fd3966298a7ae5117daf23da3250f939433  # 0.29.0
