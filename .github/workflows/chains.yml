@@ -171,6 +171,12 @@ jobs:
           repository: ${{ github.repository_owner }}/UAI-2
           path: stack/UAI-2
           persist-credentials: false
+      # The hand-offs between the five repositories of the evidence spine, imported by chains/evidence_spine.py.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: ${{ github.repository_owner }}/Spine
+          path: stack/Spine
+          persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
@@ -261,11 +267,11 @@ jobs:
         run: python hub/chains/ecology_answer.py
       - name: One document through the evidence spine
         env:
-          PYTHONPATH: ${{ github.workspace }}/stack/HERALD:${{ github.workspace }}/stack/TIE/src:${{ github.workspace }}/stack/Conservation_Kernel/src:${{ github.workspace }}/stack/Governance_Gateway/src:${{ github.workspace }}/stack/ccc:${{ github.workspace }}/stack/UAI-2
+          PYTHONPATH: ${{ github.workspace }}/stack/HERALD:${{ github.workspace }}/stack/TIE/src:${{ github.workspace }}/stack/Conservation_Kernel/src:${{ github.workspace }}/stack/Governance_Gateway/src:${{ github.workspace }}/stack/ccc:${{ github.workspace }}/stack/UAI-2:${{ github.workspace }}/stack/Spine/src
         run: python hub/chains/evidence_spine.py
       - name: A model's answer to CCC's store over UAI-1
         env:
-          PYTHONPATH: ${{ github.workspace }}/stack/HERALD:${{ github.workspace }}/stack/TIE/src:${{ github.workspace }}/stack/Conservation_Kernel/src:${{ github.workspace }}/stack/Governance_Gateway/src:${{ github.workspace }}/stack/ccc:${{ github.workspace }}/stack/UAI-2
+          PYTHONPATH: ${{ github.workspace }}/stack/HERALD:${{ github.workspace }}/stack/TIE/src:${{ github.workspace }}/stack/Conservation_Kernel/src:${{ github.workspace }}/stack/Governance_Gateway/src:${{ github.workspace }}/stack/ccc:${{ github.workspace }}/stack/UAI-2:${{ github.workspace }}/stack/Spine/src
         run: python hub/chains/uai_to_ccc.py
 
   digest-second-language:
