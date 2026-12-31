@@ -16,7 +16,7 @@ the owner on GitHub; these files do not do it.
 |---|---|---|---|
 | [`v5.0.0`](v5.0.0.md) | lightweight | 5.0.0 | published 2026-12-30, latest; no notes on 2026-12-31, the text is ready for the owner to paste |
 | [`v4.5.1`](v4.5.1.md) | lightweight | 4.5.1 | published 2026-12-20; no notes on 2026-12-31, the text is ready for the owner to paste |
-| `v4.5.0` | lightweight | 4.4.0 | published 2026-12-18 with no notes; not a release (owner's decision of 2026-12-17, see the `[4.5.1]` entry of `CHANGELOG.md`) |
+| [`v4.5.0`](v4.5.0.md) | lightweight | 4.4.0 | published 2026-12-18 with no notes; not a release (owner's decision of 2026-12-17); the warning text is ready for the owner to paste |
 | `v4.4.0` | lightweight | 4.4.0 | none; no file here, the text is the `[4.4.0]` entry of `CHANGELOG.md` |
 | `v4.3.0` | lightweight | 4.3.0 | published 2026-11-29; no file here, the text is the `[4.3.0]` entry of `CHANGELOG.md` |
 | `v4.2.0` | annotated | 4.2.0 | none; no file here, the text is the `[4.2.0]` entry of `CHANGELOG.md` |
