@@ -167,8 +167,8 @@ def test_every_gap_the_evidence_script_records_is_an_assertion_with_a_stated_fac
     tree = ast.parse(EVIDENCE.read_text(encoding="utf-8"))
     names = [n.elts[0].value for n in ast.walk(tree) if isinstance(n, ast.Tuple) and len(n.elts) == 3
              and isinstance(n.elts[0], ast.Constant) and isinstance(n.elts[0].value, str)]
-    assert sum(name.startswith("GAP: ") for name in names) == 4
-    assert sum(name.startswith("SEAM HOLDS: ") for name in names) == 54
+    assert sum(name.startswith("GAP: ") for name in names) == 5
+    assert sum(name.startswith("SEAM HOLDS: ") for name in names) == 56
 
 
 def test_the_evidence_script_carries_the_roster_decision_across_the_process_boundary():

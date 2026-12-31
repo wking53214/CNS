@@ -10,8 +10,8 @@ It reads nothing itself. `statement_of` reads from a candidate what it states (`
 statements of the records already kept; both are policy, written by whoever builds the roster. The gate compares:
 
   the same text digest           the record is a copy of one already held;
-  a shared reference, both with  the two state different values for one thing.
-  values, and the values differ
+  a shared reference, and the    the two state different values for one thing, or one of them states money the
+  values not shown to agree      reader could not read (`Statement.unread`), so they cannot be shown to agree.
 
 A clash is not decided here. It is a RETRY that waits (`RetryKind.WAIT`): the same candidate may pass once a person has
 released it. `released(statement, clashes)` is the caller's check that a person did, and only `True` releases. A reader
@@ -20,7 +20,8 @@ that fails is a TERMINAL_BREACH.
 WHAT IT DOES NOT DO
 
 It compares what the readers say. A reworded or rescanned copy has another digest, a record that states no reference
-cannot clash on values, and two records that share a number by chance are held for a person. It reads `held` when it
+cannot clash on values, money written in a way the reader neither reads nor notices (amounts in words with no currency
+word) is not seen, and two records that share a number by chance, an order number for one, are held for a person. It reads `held` when it
 judges, so two records judged before either is kept do not see each other. It imports no repository.
 """
 
@@ -38,18 +39,21 @@ GATE_NAME = "consistent_with_held"
 
 @dataclass(frozen=True)
 class Statement:
-    """What one record states: the name it is filed under, a digest of its text, its reference numbers and its values."""
+    """What one record states: the name it is filed under, a digest of its text, its reference numbers and its values.
+    `unread` says the text mentions money the reader did not turn into a value."""
 
     name: str
     text_digest: str
     references: Tuple[str, ...] = ()
     values: Tuple[str, ...] = ()
+    unread: bool = False
 
 
 def statement_digest(statement: Statement) -> str:
     """What a verdict of `ConsistentWithHeld` on this statement is bound to, with the subject `consistent_with_held`."""
     return subject_digest({"name": statement.name, "text": statement.text_digest,
-                           "references": list(statement.references), "values": list(statement.values)})
+                           "references": list(statement.references), "values": list(statement.values),
+                           "unread": statement.unread})
 
 
 class ConsistentWithHeld:
@@ -80,7 +84,11 @@ class ConsistentWithHeld:
             if other.text_digest == statement.text_digest:
                 clashes.append(other)
                 reasons.append(f"it is the same text as {other.name}")
-            elif shared and statement.values and other.values and set(statement.values) != set(other.values):
+            elif shared and (statement.unread or other.unread):
+                clashes.append(other)
+                reasons.append(f"money in it or in {other.name} could not be read, so they cannot be compared under "
+                               f"{', '.join(shared)}")
+            elif shared and set(statement.values) != set(other.values):
                 clashes.append(other)
                 reasons.append(f"it states other values than {other.name} under {', '.join(shared)}")
 

@@ -12,8 +12,8 @@ from cns.gate import GateOutcome, GatePosition
 from cns_composition.held_records import ConsistentWithHeld, Statement, statement_digest
 
 
-def said(name="doc-2", text="t2", references=("INV-1",), values=("USD 4120.00",)):
-    return Statement(name=name, text_digest=text, references=references, values=values)
+def said(name="doc-2", text="t2", references=("INV-1",), values=("USD 4120.00",), unread=False):
+    return Statement(name=name, text_digest=text, references=references, values=values, unread=unread)
 
 
 HELD = said("doc-1", "t1", values=("USD 412.00",))
@@ -41,9 +41,29 @@ def test_another_reference_passes_whatever_it_says():
     assert gate().check(said(references=("INV-2",))).outcome is GateOutcome.PASS
 
 
-@pytest.mark.parametrize("new", [said(references=()), said(values=())])
-def test_a_record_that_states_no_reference_or_no_value_cannot_clash_on_values(new):
-    assert gate().check(new).outcome is GateOutcome.PASS
+def test_a_record_that_states_no_reference_cannot_clash_on_values():
+    assert gate().check(said(references=())).outcome is GateOutcome.PASS
+
+
+@pytest.mark.parametrize("new,held", [
+    (said(values=()), HELD),                                                 # held states money, the new one none
+    (said(values=("USD 412.00",), unread=True), HELD),                       # money the reader could not read
+    (said(values=("USD 412.00",)), said("doc-1", "t1", values=("USD 412.00",), unread=True)),
+    (said(values=(), unread=True), said("doc-1", "t1", values=(), unread=True)),
+])
+def test_under_a_shared_reference_what_cannot_be_compared_is_held(new, held):
+    result = gate(held=(held,)).check(new)
+    assert result.outcome is GateOutcome.RETRY and result.waits
+    assert ("could not be read" if new.unread or held.unread else "other values") in result.reason
+
+
+def test_two_records_that_state_no_money_at_all_have_nothing_to_disagree_about():
+    held = said("doc-1", "t1", values=())
+    assert gate(held=(held,)).check(said(values=())).outcome is GateOutcome.PASS
+
+
+def test_unread_money_without_a_shared_reference_holds_nothing():
+    assert gate().check(said(references=("INV-2",), unread=True)).outcome is GateOutcome.PASS
 
 
 def test_the_same_text_under_another_name_is_held_as_a_copy():
@@ -90,6 +110,7 @@ def test_every_verdict_is_bound_to_the_statement_it_judged():
         result = gate().check(candidate)
         assert result.binds("consistent_with_held", statement_digest(candidate))
     assert statement_digest(said()) != statement_digest(said(values=("USD 412.00",)))
+    assert statement_digest(said()) != statement_digest(said(unread=True))
 
 
 def test_the_two_readers_must_be_functions():
