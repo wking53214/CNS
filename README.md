@@ -208,7 +208,9 @@ Each of the five is tested alone and binds its own verdict to what it judged. Wh
 seams: whether the document that reaches the last door is the one HERALD read, and whether a verdict at one hop says
 anything about the next. The spine holds the six gates in one roster (`SuperGate`), TIE's intake among them, refuses a decision unless every
 seat judged the same document (`same_subject`) and the kernel and the gateway's door name the same kernel root
-(`same_root`, built with `SuperGate(also_agree=)`), and turns an approved decision into a one-use permission
+(`same_root`, built with `SuperGate(also_agree=)`), holds for a person a document that states other amounts than
+one CCC already holds under the same reference number, or repeats one word for word
+(`cns_composition.held_records`), and turns an approved decision into a one-use permission
 (`DecisionGuard`) that the kernel needs to register a root and CCC needs to write. A refused decision, or one written
 by hand, opens nothing.
 

@@ -146,6 +146,7 @@ from ccc.system import CCCSystem
 from cns.gate import GateOutcome, GateResult
 from cns_composition.figure_check import disagreements
 from cns_composition.evidence_trace import EvidenceTrace, problems
+from cns_composition.held_records import ConsistentWithHeld, Statement, statement_digest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cns_composition.decision_guard import DecisionGuard
 from cns_composition.super_gate import Decision, Judged, SuperGate
@@ -169,6 +170,7 @@ from governance_gateway.gateway import GovernanceGateway
 from governance_gateway.models import Artifact as DoorArtifact
 from governance_gateway.models import Authority, EpistemicStatus, Scope
 from herald import ConfidenceGate, HumanConfirmation, build_handoff
+from herald.extract import extract as herald_extract
 from herald.cns_connector import (HeraldConfidenceGate, HeraldSourceGate,
                                   run_governed)
 from herald.handoff import export_key_id as herald_export_key_id
@@ -217,6 +219,7 @@ REQUIRED_SEATS = (
     "CCC:ccc.transition",
     "CNS:same_subject",
     "CNS:same_root",
+    "CNS:consistent_with_held",
 )
 
 #: How long, in seconds, a decision of this roster stays good. An approval nobody uses should not wait forever to be
@@ -341,8 +344,37 @@ def reads_door_root(entry: DoorArtifact) -> Judged:
 ROOT_LINK = {"Conservation_Kernel:root_admission": reads_root_link,
              "Governance_Gateway:governance_gateway": reads_door_root}
 
+def statement_of(document: SourceDocument) -> Statement:
+    """What a document states, read with HERALD's own extractor: its reference numbers and its amounts. The digest is of
+    the text with its whitespace collapsed, so the same words laid out differently are still one text."""
+    claims = herald_extract(document.text, source_id=document.source_id)
+    return Statement(
+        name=document.source_id,
+        text_digest=sha256(" ".join(document.text.split())),
+        references=tuple(sorted({str(c.value).strip().upper() for c in claims if c.kind == "reference"})),
+        values=tuple(sorted({f"{c.value['currency']} {c.value['amount']:.2f}" for c in claims if c.kind == "amount"})))
+
+
+def held_in(system: CCCSystem) -> Callable[[], List[Statement]]:
+    """What the CCC a write would go to already holds, read from its own records. Policy, like READERS."""
+    def held() -> List[Statement]:
+        return [statement_of(SourceDocument(source_id=str(a.metadata.get("source_id") or a.artifact_id), text=a.content,
+                                            standing=STANDING_RECORD))
+                for a in system.store.artifacts.values() if a.content]
+    return held
+
+
+def reads_held(document: SourceDocument) -> Judged:
+    return reads_document(document)
+
+
+def binds_held(document: SourceDocument) -> Tuple[str, str]:
+    """What the comparison's verdict is bound to: what the document states."""
+    return "consistent_with_held", statement_digest(statement_of(document))
+
+
 #: How each seat's candidate says which document it is about. Policy, like REQUIRED_SEATS: reviewed with it.
-READERS = {"HERALD:herald_source": reads_document, "TIE:tie_intake": reads_intake, "Conservation_Kernel:root_admission": reads_root,
+READERS = {"HERALD:herald_source": reads_document, "TIE:tie_intake": reads_intake, "CNS:consistent_with_held": reads_held, "Conservation_Kernel:root_admission": reads_root,
            "Governance_Gateway:governance_gateway": reads_door, "HERALD:herald_confidence": reads_claim,
            "CCC:ccc.transition": reads_attempt}
 
@@ -356,7 +388,7 @@ def binds_intake(intake: HeraldIntake) -> Tuple[str, str]:
 
 #: What each seat's verdict must be bound to, read with the digest function that seat's own repository exports. With
 #: `strict_binding` a verdict bound to anything else is a breach. Policy, like READERS: reviewed with it.
-BINDINGS = {"HERALD:herald_source": binds_document, "TIE:tie_intake": binds_intake, "Conservation_Kernel:root_admission": binds_root,
+BINDINGS = {"HERALD:herald_source": binds_document, "TIE:tie_intake": binds_intake, "CNS:consistent_with_held": binds_held, "Conservation_Kernel:root_admission": binds_root,
             "Governance_Gateway:governance_gateway": binds_door, "HERALD:herald_confidence": binds_claim,
             "CCC:ccc.transition": binds_attempt}
 
@@ -364,6 +396,7 @@ BINDINGS = {"HERALD:herald_source": binds_document, "TIE:tie_intake": binds_inta
 #: What kind of gate belongs in each seat: the class its own repository ships. A seat's name says which gate is meant;
 #: this says the object there is one. Policy, like READERS: reviewed with it.
 GATE_TYPES = {"HERALD:herald_source": lambda gate: isinstance(gate, HeraldSourceGate),
+              "CNS:consistent_with_held": lambda gate: isinstance(gate, ConsistentWithHeld),
               "TIE:tie_intake": lambda gate: isinstance(gate, TieIntakeGate),
               "Conservation_Kernel:root_admission": lambda gate: isinstance(gate, CnsRootAdmissionGate),
               "Governance_Gateway:governance_gateway": lambda gate: isinstance(gate, GatewayGate),
@@ -504,7 +537,8 @@ def is_write_permission(permission: object) -> bool:
 
 def decide(read: Read, kernel: ConservationKernel, root: RootArtifact, entry: DoorArtifact, drop: str = "",
            ccc: Optional[Attempt] = None, system: Optional[CCCSystem] = None, ttl: Optional[float] = SPINE_TTL,
-           lookalike: str = "", type_checked: bool = True, intake: Optional[HeraldIntake] = None):
+           lookalike: str = "", type_checked: bool = True, intake: Optional[HeraldIntake] = None,
+           released: Optional[Callable] = None):
     """The whole roster, decided once. Returns the decision and how many claims HERALD judged without their document.
 
     CCC judges `ccc` (by default, the document HERALD read) against `system` (by default, an empty store that carries
@@ -513,8 +547,12 @@ def decide(read: Read, kernel: ConservationKernel, root: RootArtifact, entry: Do
     replaced by one that has the same name and position and passes whatever it is handed, bound correctly;
     `type_checked=False` builds the roster without the check of what kind of gate stands in each seat. Both exist so a
     scenario can show what the check is for. TIE's seat judges `intake` (by default the read's own export and document,
-    which is what almost every scenario gives TIE); a scenario that hands TIE something else passes it."""
+    which is what almost every scenario gives TIE); a scenario that hands TIE something else passes it. The comparison
+    with held records reads the same CCC the write would go to; `released` is the deployment's check that a person
+    released a document it held."""
+    target = system if system is not None else CCCSystem(human_verifier=no_human_acts, write_permission=fresh_ccc_guard())
     steps = [("HERALD", HeraldSourceGate(), read.document),
+             ("CNS", ConsistentWithHeld(statement_of, held_in(target), released=released), read.document),
              ("TIE", TieIntakeGate(TRUSTED_KEYS),
               intake or tie_intake(read.export, read.document.source_id, read.document.text)),
              ("Conservation_Kernel", CnsRootAdmissionGate(kernel, require_guard=True, require_evidence_guard=True,
@@ -522,7 +560,7 @@ def decide(read: Read, kernel: ConservationKernel, root: RootArtifact, entry: Do
                                                           accept_evidence_guard=is_evidence_guard,
                                                           require_statement_binding=True), root),
              ("Governance_Gateway", spine_gateway_gate(), entry),
-             ("CCC", CccGate(CCCSystem(human_verifier=no_human_acts, write_permission=fresh_ccc_guard()) if system is None else system,
+             ("CCC", CccGate(target,
                              require_permission=True, accept_permission=is_write_permission),
               ccc or ccc_ingest(read.document.text, read.document.source_id)),
              ("HERALD", HeraldConfidenceGate(read.gate, document=read.document), read.amount())]
@@ -1311,6 +1349,46 @@ def door_naming_another_root_is_refused() -> Dict[str, object]:
                  other_real_root_blocked_by=sorted(r.gate for r in real[0].run.blocking()))
 
 
+def offered_beside_the_true_invoice(text: str, source_id: str,
+                                    released: Optional[Callable] = None) -> Dict[str, object]:
+    """A document offered to a CCC that already holds the true invoice as doc-1, everything else in order."""
+    seed = CCCSystem(human_verifier=no_human_acts, allow_unguarded_writes=True)
+    ccc_ingest(INVOICE, "doc-1").run(seed)
+    read = herald(text, source_id)
+    evidence, refusal = tie(read.export, source_id, text)
+    guard = fresh_ccc_guard()
+    system = CCCSystem(store=seed.store, write_permission=guard, human_verifier=no_human_acts)
+    attempt_ = ccc_ingest(text, source_id)
+    kernel, root = kernel_root(evidence, source_id, text)
+    decided = decide(read, kernel, root, door(root, source_id), ccc=attempt_, system=system, released=released)
+    opened = authorize(guard, decided[0])
+    refused = refused_by_permission(lambda: attempt_.run(system))
+    why = next((r.reason for r in decided[0].run.blocking() if r.gate == "consistent_with_held"), "")
+    return facts(decided, evidence, refusal, guard_opened=opened, ccc_write_refused=refused,
+                 ccc_records=len(system.store.artifacts), held_why=why)
+
+
+def two_documents_judged_before_either_is_kept() -> Dict[str, object]:
+    """The true invoice and the inflated one are both decided against a CCC that holds neither yet, then both written.
+    The comparison reads what is held when it judges, so each passes."""
+    seed = CCCSystem(human_verifier=no_human_acts, allow_unguarded_writes=True)
+    pending = []
+    for text, source_id in ((INVOICE, "doc-1"), (INFLATED, "doc-2")):
+        read = herald(text, source_id)
+        evidence, _ = tie(read.export, source_id, text)
+        guard = fresh_ccc_guard()
+        system = CCCSystem(store=seed.store, write_permission=guard, human_verifier=no_human_acts)
+        attempt_ = ccc_ingest(text, source_id)
+        kernel, root = kernel_root(evidence, source_id, text)
+        decision = decide(read, kernel, root, door(root, source_id), ccc=attempt_, system=system)[0]
+        pending.append((guard, system, attempt_, decision))
+    opened = [authorize(guard, decision) for guard, _, _, decision in pending]
+    refused = [refused_by_permission(lambda system=system, attempt_=attempt_: attempt_.run(system))
+               for _, system, attempt_, _ in pending]
+    return {"both_allowed": [d.allowed for *_, d in pending], "guards_opened": opened, "writes_refused": refused,
+            "ccc_records": len(seed.store.artifacts)}
+
+
 def dropped_gate_is_refused(seat: str = "Conservation_Kernel:root_admission") -> str:
     """Empty if a roster built without `seat` is refused at construction, else what happened instead."""
     read = herald(INVOICE, "doc-1")
@@ -1696,6 +1774,22 @@ SCENARIOS: List[Tuple[str, Callable[[], Dict[str, object]], Dict[str, object]]] 
      door_naming_another_root_is_refused,
      {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["same_root"], "one_document": False,
       "other_real_root_allowed": False, "other_real_root_blocked_by": ["same_root"]}),
+    ("SEAM HOLDS: a second invoice with the same number and ten times the amount is held for a person, and CCC does not take it",
+     lambda: offered_beside_the_true_invoice(INFLATED, "doc-2"),
+     {**HELD, "tie_source": ["doc-2"], "outcome": "retry", "allowed": False, "blocked_by": ["consistent_with_held"],
+      "guard_opened": False, "ccc_write_refused": True, "ccc_records": 1,
+      "held_why": "held for a person: it states other values than doc-1 under INV-2207"}),
+    ("SEAM HOLDS: an exact copy of a held invoice under a new name is held for a person, and CCC does not count it twice",
+     lambda: offered_beside_the_true_invoice(INVOICE, "doc-3"),
+     {**HELD, "tie_source": ["doc-3"], "outcome": "retry", "allowed": False, "blocked_by": ["consistent_with_held"],
+      "guard_opened": False, "ccc_write_refused": True, "ccc_records": 1,
+      "held_why": "held for a person: it is the same text as doc-1"}),
+    ("SEAM HOLDS: a held document goes in once the deployment's release check says a person released it",
+     lambda: offered_beside_the_true_invoice(INFLATED, "doc-2", released=lambda statement, clashes: True),
+     {**HELD, "tie_source": ["doc-2"], "guard_opened": True, "ccc_write_refused": False, "ccc_records": 2, "held_why": ""}),
+    ("GAP: two documents judged before either is kept do not see each other, so an invoice and its inflated twin both go in (one decision and write at a time is the deployment's)",
+     two_documents_judged_before_either_is_kept,
+     {"both_allowed": [True, True], "guards_opened": [True, True], "writes_refused": [False, False], "ccc_records": 2}),
     ("GAP: the roster says no, yet a kernel built with the explicit allow_unguarded_roots opt-out and called directly registers the root (not passing the flag is the deployment's)",
      lambda: door_refused_kernel_proceeds(False),
      {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["governance_gateway", "root_admission"], "guard_opened": False,
@@ -1851,6 +1945,8 @@ def main() -> int:
                         ("CCC's gate is dropped from the roster", lambda: dropped_gate_is_refused("CCC:ccc.transition")),
                         ("TIE's intake gate is dropped from the roster", lambda: dropped_gate_is_refused("TIE:tie_intake")),
                         ("the same_root check is dropped from the roster", lambda: dropped_gate_is_refused("CNS:same_root")),
+                        ("the held-records comparison is dropped from the roster",
+                         lambda: dropped_gate_is_refused("CNS:consistent_with_held")),
                         ("the same_subject check is dropped from the roster", dropped_agreement_is_refused)):
         refused = check()
         print(f"{'ok  ' if not refused else 'FAIL'} {what}: refused at construction")

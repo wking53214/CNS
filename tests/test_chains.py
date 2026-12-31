@@ -167,8 +167,8 @@ def test_every_gap_the_evidence_script_records_is_an_assertion_with_a_stated_fac
     tree = ast.parse(EVIDENCE.read_text(encoding="utf-8"))
     names = [n.elts[0].value for n in ast.walk(tree) if isinstance(n, ast.Tuple) and len(n.elts) == 3
              and isinstance(n.elts[0], ast.Constant) and isinstance(n.elts[0].value, str)]
-    assert sum(name.startswith("GAP: ") for name in names) == 3
-    assert sum(name.startswith("SEAM HOLDS: ") for name in names) == 51
+    assert sum(name.startswith("GAP: ") for name in names) == 4
+    assert sum(name.startswith("SEAM HOLDS: ") for name in names) == 54
 
 
 def test_the_evidence_script_carries_the_roster_decision_across_the_process_boundary():
@@ -393,3 +393,17 @@ def test_the_evidence_script_holds_the_kernel_and_the_door_to_one_root_and_requi
     decide = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "decide")
     gate = next(c for c in ast.walk(decide) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "SuperGate")
     assert "also_agree" in {k.arg for k in gate.keywords}
+
+
+def test_the_evidence_script_compares_each_document_with_what_ccc_already_holds_and_requires_that_comparison():
+    """Policy, pinned so loosening it is a change made in review: the comparison is a required seat, it reads the same
+    CCC the write would go to, and nothing releases a held document unless a scenario or deployment passes the check."""
+    tree = ast.parse(EVIDENCE.read_text(encoding="utf-8"))
+    assert "CNS:consistent_with_held" in _required_seats(EVIDENCE)[0]
+    decide = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "decide")
+    seat = next(c for c in ast.walk(decide) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "ConsistentWithHeld")
+    assert ast.unparse(seat.args[1]) == "held_in(target)"
+    ccc = next(c for c in ast.walk(decide) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "CccGate")
+    assert ast.unparse(ccc.args[0]) == "target"
+    released = next(a for a, d in zip(reversed(decide.args.args), reversed(decide.args.defaults)) if a.arg == "released")
+    assert released is not None
