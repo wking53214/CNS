@@ -34,7 +34,8 @@ KW, POS = "KEYWORD_ONLY", "POSITIONAL_OR_KEYWORD"
 def test_super_gate_construction_keeps_its_original_parameters_and_only_adds_keywords():
     assert shape(SuperGate.__init__) == [
         ("self", POS, False), ("seats", POS, False), ("required", KW, False), ("require_complete", KW, True),
-        ("same_subject", KW, True), ("binding_of", KW, True), ("strict_binding", KW, True), ("gate_types", KW, True), ("clock", KW, True)]
+        ("same_subject", KW, True), ("binding_of", KW, True), ("strict_binding", KW, True), ("gate_types", KW, True), ("also_agree", KW, True),
+        ("clock", KW, True)]
 
 
 def test_decide_keeps_candidates_and_ttl_and_adds_context_as_an_optional_keyword():
