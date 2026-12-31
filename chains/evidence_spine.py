@@ -216,6 +216,7 @@ REQUIRED_SEATS = (
     "HERALD:herald_confidence",
     "CCC:ccc.transition",
     "CNS:same_subject",
+    "CNS:same_root",
 )
 
 #: How long, in seconds, a decision of this roster stays good. An approval nobody uses should not wait forever to be
@@ -317,13 +318,28 @@ def door(root: RootArtifact, source_id: str) -> DoorArtifact:
 
 def tampered(artifact: DoorArtifact) -> DoorArtifact:
     """A door artifact whose payload changed after its integrity digest was computed."""
-    return dataclasses.replace(artifact, payload={**artifact.payload, "root": "edited after sealing"})
+    return dataclasses.replace(artifact, payload={**artifact.payload, "note": "edited after sealing"})
 
 
 def reads_intake(intake: HeraldIntake) -> Judged:
     """The source TIE is asked to take the export in for, and the digest of that source's text."""
     return Judged(intake.source.source_id, sha256(intake.source.content))
 
+
+def reads_root_link(root: RootArtifact) -> Judged:
+    """The kernel root the kernel's seat judges, by its whole artifact digest."""
+    return Judged("kernel-root", str(root.artifact_digest))
+
+
+def reads_door_root(entry: DoorArtifact) -> Judged:
+    """The kernel root the door says it was built from. Its payload is the door's own claim, which this holds it to."""
+    return Judged("kernel-root", str(entry.payload["root"]))
+
+
+#: The seats that must name one kernel root: the kernel judges a root, and the gateway judges a door that says which
+#: root it came from. Both read the same document, so `same_subject` cannot see them disagree. Policy, like READERS.
+ROOT_LINK = {"Conservation_Kernel:root_admission": reads_root_link,
+             "Governance_Gateway:governance_gateway": reads_door_root}
 
 #: How each seat's candidate says which document it is about. Policy, like REQUIRED_SEATS: reviewed with it.
 READERS = {"HERALD:herald_source": reads_document, "TIE:tie_intake": reads_intake, "Conservation_Kernel:root_admission": reads_root,
@@ -521,8 +537,10 @@ def decide(read: Read, kernel: ConservationKernel, root: RootArtifact, entry: Do
         readers = {seat: reads for seat, reads in READERS.items() if seat != drop}
         bindings = {seat: binds for seat, binds in BINDINGS.items() if seat != drop}
         kinds = {seat: kind for seat, kind in GATE_TYPES.items() if seat != drop} if type_checked else None
+        link = {seat: reads for seat, reads in ROOT_LINK.items() if seat != drop}
+        agree = {"same_root": link} if drop != "CNS:same_root" and len(link) > 1 else None
         decision = SuperGate(seats, required=REQUIRED_SEATS, same_subject=readers, binding_of=bindings,
-                             strict_binding=True, gate_types=kinds).decide(
+                             strict_binding=True, gate_types=kinds, also_agree=agree).decide(
             {f"{repo}:{gate.name}": c for repo, gate, c in steps}, ttl=ttl)
     finally:
         log.removeHandler(unchecked)
@@ -1270,6 +1288,29 @@ def tie_refusal_blocks_the_decision() -> Dict[str, object]:
     return facts(decided, evidence, refusal, tie_reason=why.split(":", 1)[0])
 
 
+def door_naming_another_root_is_refused() -> Dict[str, object]:
+    """Every seat is handed the honest document, but the door names a kernel root other than the one the kernel judges:
+    first one that does not exist, then a real one, built from the same text with one proposition rewritten. Each is
+    refused by the roster's root comparison. The evidence trace saw this before; now the roster acts on it."""
+    read = herald(INVOICE, "doc-1")
+    evidence, refusal = tie(read.export, "doc-1", INVOICE)
+    kernel, root = kernel_root(evidence, "doc-1", INVOICE)
+    honest = door(root, "doc-1")
+    nowhere = DoorArtifact.create(artifact_id=honest.artifact_id, payload={**honest.payload, "root": "0" * 64},
+                                  provenance=dict(honest.provenance), epistemic_status=honest.epistemic_status,
+                                  authority=honest.authority, scope=honest.scope)
+    rewritten = Proposition(proposition_id="p0", text="The invoice came to $41,200.00.", epistemic_status=RootStatus.INFERENCE,
+                            origin=OriginStatus.MACHINE_ORIGINATED, evidence_refs=(evidence[0].evidence_id,),
+                            source_refs=("doc-1",))
+    other = door(RootArtifact(artifact_id=root.artifact_id, content=root.content, propositions=(rewritten,),
+                              producer=root.producer, created_at=root.created_at), "doc-1")
+    real = decide(read, kernel, root, other)
+    decided = decide(read, kernel, root, nowhere)
+    return facts(decided, evidence, refusal, trace(read, "doc-1", INVOICE, evidence, root, nowhere),
+                 other_real_root_allowed=real[0].allowed,
+                 other_real_root_blocked_by=sorted(r.gate for r in real[0].run.blocking()))
+
+
 def dropped_gate_is_refused(seat: str = "Conservation_Kernel:root_admission") -> str:
     """Empty if a roster built without `seat` is refused at construction, else what happened instead."""
     read = herald(INVOICE, "doc-1")
@@ -1550,7 +1591,7 @@ SCENARIOS: List[Tuple[str, Callable[[], Dict[str, object]], Dict[str, object]]] 
     ("SEAM HOLDS: the gateway refuses the door and the roster says no; the kernel built with the guard refuses to register the root",
      lambda: door_refused_kernel_proceeds(True),
      {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["governance_gateway"], "guard_opened": False,
-      "kernel_registered_after_refusal": False, "refused_by_guard": True, "one_document": False}),
+      "kernel_registered_after_refusal": False, "refused_by_guard": True, "one_document": True}),
     ("SEAM HOLDS: an approved decision opens the guard for the root it judged, once; a second root is refused",
      approved_registration, {**HELD, "guard_opened": True, "kernel_registered": True, "second_root_registered": False,
                              "second_refused_by_guard": True}),
@@ -1651,6 +1692,10 @@ SCENARIOS: List[Tuple[str, Callable[[], Dict[str, object]], Dict[str, object]]] 
     ("SEAM HOLDS: TIE's intake is handed an export edited after it was signed while every other seat is handed the honest document; TIE's own seat refuses the decision",
      tie_refusal_blocks_the_decision,
      {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["tie_intake"], "tie_reason": "HeraldIntakeRefused"}),
+    ("SEAM HOLDS: a door that names a kernel root other than the one the kernel judges, one that does not exist or one built from the same text, is refused by the roster",
+     door_naming_another_root_is_refused,
+     {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["same_root"], "one_document": False,
+      "other_real_root_allowed": False, "other_real_root_blocked_by": ["same_root"]}),
     ("GAP: the roster says no, yet a kernel built with the explicit allow_unguarded_roots opt-out and called directly registers the root (not passing the flag is the deployment's)",
      lambda: door_refused_kernel_proceeds(False),
      {**HELD, "outcome": BREACH, "allowed": False, "blocked_by": ["governance_gateway", "root_admission"], "guard_opened": False,
@@ -1805,6 +1850,7 @@ def main() -> int:
     for what, check in (("a gate is dropped from the roster", dropped_gate_is_refused),
                         ("CCC's gate is dropped from the roster", lambda: dropped_gate_is_refused("CCC:ccc.transition")),
                         ("TIE's intake gate is dropped from the roster", lambda: dropped_gate_is_refused("TIE:tie_intake")),
+                        ("the same_root check is dropped from the roster", lambda: dropped_gate_is_refused("CNS:same_root")),
                         ("the same_subject check is dropped from the roster", dropped_agreement_is_refused)):
         refused = check()
         print(f"{'ok  ' if not refused else 'FAIL'} {what}: refused at construction")

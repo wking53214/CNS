@@ -168,7 +168,7 @@ def test_every_gap_the_evidence_script_records_is_an_assertion_with_a_stated_fac
     names = [n.elts[0].value for n in ast.walk(tree) if isinstance(n, ast.Tuple) and len(n.elts) == 3
              and isinstance(n.elts[0], ast.Constant) and isinstance(n.elts[0].value, str)]
     assert sum(name.startswith("GAP: ") for name in names) == 3
-    assert sum(name.startswith("SEAM HOLDS: ") for name in names) == 50
+    assert sum(name.startswith("SEAM HOLDS: ") for name in names) == 51
 
 
 def test_the_evidence_script_carries_the_roster_decision_across_the_process_boundary():
@@ -351,7 +351,7 @@ def test_the_evidence_script_checks_what_kind_of_gate_stands_in_every_seat_and_i
     tree = ast.parse(text)
     types = next(n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "GATE_TYPES")
     seats = [k.value for k in types.value.keys]
-    assert sorted(seats) == sorted(s for s in _required_seats(EVIDENCE)[0] if s != "CNS:same_subject")
+    assert sorted(seats) == sorted(s for s in _required_seats(EVIDENCE)[0] if s not in ("CNS:same_subject", "CNS:same_root"))
     functions = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     for name in ("fresh_guard", "fresh_ccc_guard"):
         call = next(c for c in ast.walk(functions[name]) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "DecisionGuard")
@@ -372,7 +372,7 @@ def test_the_evidence_scripts_reader_binding_and_gate_type_tables_name_exactly_t
     def keys(name):
         node = next(n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == name)
         return {k.value for k in node.value.keys}
-    required = set(_required_seats(EVIDENCE)[0]) - {"CNS:same_subject"}
+    required = set(_required_seats(EVIDENCE)[0]) - {"CNS:same_subject", "CNS:same_root"}
     assert "TIE:tie_intake" in required
     assert keys("READERS") == keys("BINDINGS") == keys("GATE_TYPES") == required
 
@@ -380,3 +380,16 @@ def test_the_evidence_scripts_reader_binding_and_gate_type_tables_name_exactly_t
 def test_the_job_runs_spine_at_one_exact_commit_so_a_change_there_arrives_only_through_review():
     step = WORKFLOW.split("/Spine\n", 1)[1].split("\n      - ", 1)[0]
     assert re.search(r"(?m)^          ref: [0-9a-f]{40}$", step)
+
+
+def test_the_evidence_script_holds_the_kernel_and_the_door_to_one_root_and_requires_that_comparison():
+    """Policy, pinned so loosening it is a change made in review: the kernel judges a root and the gateway judges a door
+    that says which root it came from, and the roster requires the two to name the same one."""
+    tree = ast.parse(EVIDENCE.read_text(encoding="utf-8"))
+    link = next(n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "ROOT_LINK")
+    assert {k.value for k in link.value.keys} == {"Conservation_Kernel:root_admission",
+                                                   "Governance_Gateway:governance_gateway"}
+    assert "CNS:same_root" in _required_seats(EVIDENCE)[0]
+    decide = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "decide")
+    gate = next(c for c in ast.walk(decide) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "SuperGate")
+    assert "also_agree" in {k.arg for k in gate.keywords}
