@@ -42,6 +42,7 @@ import hmac
 import secrets
 import time
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Callable, Iterable, Mapping, Optional, Tuple, cast
 
 from cns.gate import Gate, GateOutcome, GatePosition, GateResult, subject_digest
@@ -91,8 +92,11 @@ class SubjectAgreement:
     read. A seat that cannot be read is a TERMINAL_BREACH, never a skipped comparison.
     """
 
-    name = SUBJECT_GATE
     position = GatePosition.ALPHA
+
+    def __init__(self, name: str = SUBJECT_GATE) -> None:
+        #: "same_subject", or the name of one of the roster's `also_agree` comparisons, which this same gate judges.
+        self.name = name
 
     def check(self, candidate: object) -> GateResult:
         def verdict(outcome: GateOutcome, reason: str, bound: Optional[Mapping[str, object]] = None) -> GateResult:
@@ -112,9 +116,11 @@ class SubjectAgreement:
         if len(groups) > 1:
             said = "; ".join(f"{', '.join(sorted(seats))} judged {identity} ({digest[:12]})"
                              for (identity, digest), seats in sorted(groups.items()))
-            return verdict(GateOutcome.TERMINAL_BREACH, "the seats judged different subjects: " + said, {"views": views})
+            what = "judged different subjects" if self.name == SUBJECT_GATE else f"disagree on {self.name}"
+            return verdict(GateOutcome.TERMINAL_BREACH, f"the seats {what}: " + said, {"views": views})
         (identity, digest), seats = next(iter(groups.items()))
-        return verdict(GateOutcome.PASS, f"{len(seats)} seats judged the same subject, {identity}",
+        what = "judged the same subject" if self.name == SUBJECT_GATE else f"agree on {self.name}"
+        return verdict(GateOutcome.PASS, f"{len(seats)} seats {what}, {identity}",
                        {"identity": identity, "digest": digest, "seats": sorted(seats)})
 
 
@@ -335,6 +341,12 @@ class SuperGate:
     `strict_binding=False`; a decision from such a roster gets no receipt, and a guard refuses it unless it was built
     to accept one. A reader must work its answer out from the candidate: one that returns a fixed value checks nothing.
 
+    `also_agree` names further comparisons, each mapping two or more seats to a reader of what that seat's candidate
+    says about one thing (which kernel root it is about, for example). Each becomes its own built-in ALPHA seat,
+    `CNS:<name>`, judged like `same_subject` from the very candidates those seats judge, so it cannot be handed something
+    else; a reader that cannot read is a breach, and the candidates are read again after every gate has run. Add
+    `CNS:<name>` to `required` so dropping the comparison is refused.
+
     `gate_types` maps seats to a predicate the builder supplies for what kind of gate belongs there (an isinstance check
     on the real class, for example). A seated gate that does not pass its predicate, a predicate that raises and an
     answer other than exactly `True` each refuse the roster at construction. The decision records whether every seat was
@@ -350,6 +362,7 @@ class SuperGate:
                  require_complete: bool = True, same_subject: Optional[Mapping[str, SubjectOf]] = None,
                  binding_of: Optional[Mapping[str, BindingOf]] = None, strict_binding: bool = True,
                  gate_types: Optional[Mapping[str, Callable[[object], bool]]] = None,
+                 also_agree: Optional[Mapping[str, Mapping[str, SubjectOf]]] = None,
                  clock: Callable[[], float] = time.time) -> None:
         if not callable(clock):
             raise ValueError("clock must be a function that returns the time in seconds")
@@ -390,14 +403,35 @@ class SuperGate:
             off = sorted(set(self._subject_of) - set(keys))
             if off:
                 raise ValueError("same_subject names seat(s) not on the roster: " + ", ".join(off))
-            # Added after the completeness check above, so it never stands in for a real ALPHA gate.
-            self._seats = ((SUBJECT_REPO, SubjectAgreement()),) + self._seats
-            keys = [SUBJECT_SEAT] + keys
+        # The further comparisons, each a seat of its own built from the candidates the named seats judge.
+        self._agreements: dict = {}
+        for name, readers in dict(also_agree or {}).items():
+            if not isinstance(name, str) or not name or ":" in name or name in (SUBJECT_GATE, "unchanged"):
+                raise ValueError(f"also_agree has a comparison name that cannot be a seat: {name!r}")
+            readers = dict(readers)
+            if len(readers) < 2:
+                raise ValueError(f"also_agree {name}: name at least two seats; one seat agrees with itself")
+            if any(not callable(of) for of in readers.values()):
+                raise ValueError(f"also_agree {name}: each seat maps to a function that reads what it says")
+            off = sorted(set(readers) - set(keys))
+            if off:
+                raise ValueError(f"also_agree {name} names seat(s) not on the roster: " + ", ".join(off))
+            key = f"{SUBJECT_REPO}:{name}"
+            if key in keys:
+                raise ValueError(f"{key} is added by the super gate and cannot be seated by hand")
+            self._agreements[key] = readers
+        # Added after the completeness check above, so they never stand in for a real ALPHA gate.
+        added = [(SUBJECT_SEAT, SUBJECT_GATE)] if same_subject is not None else []
+        added += [(key, key.split(":", 1)[1]) for key in self._agreements]
+        self._seats = tuple((SUBJECT_REPO, SubjectAgreement(name)) for _, name in added) + self._seats
+        keys = [key for key, _ in added] + keys
+        self._built = frozenset(key for key, _ in added) | {SUBJECT_SEAT}
         self._keys = tuple(keys)
         self._binding_of = dict(binding_of) if binding_of is not None else {}
         if any(not callable(of) for of in self._binding_of.values()):
             raise ValueError("binding_of must map each seat to a function that reads what its verdict must bind")
-        off = sorted(set(self._binding_of) - set(keys) - {SUBJECT_SEAT})
+        off = sorted((set(self._binding_of) - set(keys) - {SUBJECT_SEAT}) | (set(self._binding_of) & self._built
+                                                                             - {SUBJECT_SEAT}))
         if off or SUBJECT_SEAT in self._binding_of:
             raise ValueError("binding_of names seat(s) not on the roster or added by the super gate: "
                              + ", ".join(off or [SUBJECT_SEAT]))
@@ -406,7 +440,7 @@ class SuperGate:
             types = dict(gate_types)
             if any(not callable(kind) for kind in types.values()):
                 raise ValueError("gate_types must map each seat to a function that says whether its gate is the right kind")
-            stray = sorted((set(types) - set(keys)) | (set(types) & {SUBJECT_SEAT}))
+            stray = sorted((set(types) - set(keys)) | (set(types) & self._built))
             if stray:
                 raise ValueError("gate_types names seat(s) not on the roster or added by the super gate: " + ", ".join(stray))
             seated = dict(zip(keys, (gate for _, gate in self._seats)))
@@ -417,7 +451,7 @@ class SuperGate:
                     right = False
                 if not right:
                     raise ValueError(f"{key}: the gate seated there is not one the roster accepts for that seat")
-            self._gate_types_checked = set(types) >= set(keys) - {SUBJECT_SEAT}
+            self._gate_types_checked = set(types) >= set(keys) - self._built
         missing = sorted(set(required_keys) - set(keys))
         if missing:
             raise ValueError("the roster lacks required seat(s), refusing to decide without them: "
@@ -426,7 +460,7 @@ class SuperGate:
             raise ValueError("strict_binding must be True or False")
         self._strict_binding = strict_binding
         if strict_binding:
-            unread = sorted(set(keys) - {SUBJECT_SEAT} - set(self._binding_of))
+            unread = sorted(set(keys) - self._built - set(self._binding_of))
             if unread:
                 raise ValueError("strict_binding needs a binding reader for every seat; none for: "
                                  + ", ".join(unread) + ". Name what each verdict must be bound to in binding_of, or "
@@ -436,10 +470,11 @@ class SuperGate:
     def seats(self) -> Tuple[str, ...]:
         return self._keys
 
-    def _read_subjects(self, given: Mapping[str, object]) -> Mapping[str, object]:
-        """Each named seat's subject, or the reason it could not be read."""
+    def _read_subjects(self, given: Mapping[str, object],
+                       readers: Optional[Mapping[str, SubjectOf]] = None) -> Mapping[str, object]:
+        """Each named seat's subject, or the reason it could not be read, by `same_subject` unless `readers` says."""
         views: dict = {}
-        for key, subject_of in self._subject_of.items():
+        for key, subject_of in (self._subject_of if readers is None else readers).items():
             if key not in given:
                 views[key] = "has no candidate, so there is nothing to compare"
                 continue
@@ -477,16 +512,23 @@ class SuperGate:
         unknown = sorted(set(candidates) - set(self._keys))
         if unknown:
             raise ValueError("candidates for seats that are not on the roster: " + ", ".join(unknown))
-        if self._subject_of and SUBJECT_SEAT in candidates:
-            raise ValueError(f"{SUBJECT_SEAT} is built by the super gate from the other candidates, not supplied")
+        supplied = sorted(set(candidates) & ({SUBJECT_SEAT} if self._subject_of else set()) | set(candidates) & set(self._agreements))
+        if supplied:
+            raise ValueError(f"{', '.join(supplied)} is built by the super gate from the other candidates, not supplied")
         given = dict(candidates)
-        if self._subject_of:
-            for key in self._subject_of:
+        compared = set(self._subject_of).union(*self._agreements.values())
+        if compared:
+            for key in compared:
                 seat = given.get(key)
                 if isinstance(seat, Lazy):
                     given[key] = Lazy(_Once(seat.build))
-            views = _Once(lambda: self._read_subjects(given))
+        views = _Once(lambda: self._read_subjects(given))
+        if self._subject_of:
             given[SUBJECT_SEAT] = Lazy(views)
+        agreed = {key: _Once(partial(self._read_subjects, given, readers))
+                  for key, readers in self._agreements.items()}
+        for key, read_axis in agreed.items():
+            given[key] = Lazy(read_axis)
         steps = [(repo, _Bound(gate, self._binding_of[key]) if key in self._binding_of else gate,
                   given[key] if key in given else _no_candidate(key))
                  for (repo, gate), key in zip(self._seats, self._keys)]
@@ -498,10 +540,15 @@ class SuperGate:
             only = next(iter(read)) if len(read) == 1 else None
             if isinstance(only, Judged):
                 subject = only
-        if subject is not None:
-            # A gate may have edited a shared candidate after the comparison and before a later gate judged it. Read
-            # every seat again, now that all the gates have run, and refuse the decision unless nothing moved.
-            if set(cast(Mapping[str, object], self._read_subjects(given)).values()) != {subject}:
+        if run.outcome is GateOutcome.PASS and (subject is not None or agreed):
+            # A gate may have edited a shared candidate after a comparison and before a later gate judged it. Read every
+            # compared seat again, now that all the gates have run, and refuse the decision unless nothing moved.
+            moved = subject is not None and set(cast(Mapping[str, object],
+                                                     self._read_subjects(given)).values()) != {subject}
+            for key, read_axis in agreed.items():
+                again = self._read_subjects(given, self._agreements[key])
+                moved = moved or dict(cast(Mapping[str, object], read_axis())) != dict(again)
+            if moved:
                 changed = GateResult(
                     gate=UNCHANGED_GATE, position=GatePosition.OMEGA, outcome=GateOutcome.TERMINAL_BREACH,
                     reason="a candidate changed while the gates were running, so the verdicts do not describe "
