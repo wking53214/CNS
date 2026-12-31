@@ -129,6 +129,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
+import re
 import os
 import secrets
 import subprocess
@@ -344,15 +345,37 @@ def reads_door_root(entry: DoorArtifact) -> Judged:
 ROOT_LINK = {"Conservation_Kernel:root_admission": reads_root_link,
              "Governance_Gateway:governance_gateway": reads_door_root}
 
+#: Money as a person writes it: a currency sign or code before a number, a number before a currency code or word, or a
+#: currency word on its own (amounts written in words). Used only to notice money the extractor did not read.
+MONEY_MENTION = re.compile(
+    r"(?:[$\u20ac\u00a3\u00a5\u20b9]|\b(?:USD|EUR|GBP|CAD|AUD|CHF|JPY|NZD|INR)\b)\s*\d[\d,.]*"
+    r"|\d[\d,.]*\s*(?:dollars?|euros?|pounds?|USD|EUR|GBP|CAD|AUD|CHF|JPY|NZD|INR)\b"
+    r"|\b(?:dollars?|euros?|pounds?)\b", re.IGNORECASE)
+
+
+#: A word after an amount that changes its size. The extractor reads "$412 thousand" as $412, so this is a misreading.
+SIZE_WORD = re.compile(r"\s*(?:hundred|thousand|million|billion|bn)\b", re.IGNORECASE)
+
+
 def statement_of(document: SourceDocument) -> Statement:
     """What a document states, read with HERALD's own extractor: its reference numbers and its amounts. The digest is of
-    the text with its whitespace collapsed, so the same words laid out differently are still one text."""
+    the text with its whitespace collapsed, so the same words laid out differently are still one text.
+
+    The extractor reads a reference only in capitals, so references are also read from the text in capitals. Money the
+    extractor did not turn into an amount, or turned into one without the size word after it, sets `unread`, so a
+    document under a held number is not passed on the strength of the part that happened to be readable."""
     claims = herald_extract(document.text, source_id=document.source_id)
+    capitals = herald_extract(document.text.upper(), source_id=document.source_id)
+    read = [c.span for c in claims if c.kind == "amount"]
+    unread = (any(not any(m.start() < end and start < m.end() for start, end in read)
+                  for m in MONEY_MENTION.finditer(document.text))
+              or any(SIZE_WORD.match(document.text, end) for _, end in read))
     return Statement(
         name=document.source_id,
         text_digest=sha256(" ".join(document.text.split())),
-        references=tuple(sorted({str(c.value).strip().upper() for c in claims if c.kind == "reference"})),
-        values=tuple(sorted({f"{c.value['currency']} {c.value['amount']:.2f}" for c in claims if c.kind == "amount"})))
+        references=tuple(sorted({str(c.value).strip().upper() for c in (*claims, *capitals) if c.kind == "reference"})),
+        values=tuple(sorted({f"{c.value['currency']} {c.value['amount']:.2f}" for c in claims if c.kind == "amount"})),
+        unread=unread)
 
 
 def held_in(system: CCCSystem) -> Callable[[], List[Statement]]:
@@ -1368,6 +1391,31 @@ def offered_beside_the_true_invoice(text: str, source_id: str,
                  ccc_records=len(system.store.artifacts), held_why=why)
 
 
+def held_beside_the_true_invoice(text: str) -> bool:
+    """Whether the comparison seat holds `text`, filed as doc-2, when the true invoice is already held as doc-1."""
+    held = statement_of(SourceDocument(source_id="doc-1", text=INVOICE, standing=STANDING_RECORD))
+    gate = ConsistentWithHeld(statement_of, lambda: (held,))
+    return gate.check(SourceDocument(source_id="doc-2", text=text, standing=STANDING_RECORD)).outcome is not GateOutcome.PASS
+
+
+def reworded_inflated_invoices_are_held() -> Dict[str, object]:
+    """The inflated invoice written so that the reader misses its number or its amounts, and an honest receipt."""
+    reworded = [INFLATED.replace("INV-2207", "inv-2207"),
+                INFLATED.replace("$4,120.00", "USD 4,120.00"),
+                INFLATED.replace("$4,120.00", "4,120.00 dollars"),
+                INFLATED.replace("$4,120.00", "EUR 4,120.00"),
+                INFLATED.replace("Payment of $4,120.00", "Payment of $412.00").replace("$4,120.00 for", "USD 4,120.00 for"),
+                INVOICE.replace("$412.00", "$412 thousand")]
+    return {"held": [held_beside_the_true_invoice(text) for text in reworded],
+            "honest_receipt_held": held_beside_the_true_invoice("Receipt for invoice INV-2207: $412.00 received.")}
+
+
+def a_number_written_another_way_is_not_matched() -> Dict[str, object]:
+    """The reader takes a reference in one form only. Written with a space or as #2207 it is not read, so nothing ties the
+    inflated invoice to the true one."""
+    return {"held": [held_beside_the_true_invoice(INFLATED.replace("INV-2207", other)) for other in ("INV 2207", "#2207")]}
+
+
 def two_documents_judged_before_either_is_kept() -> Dict[str, object]:
     """The true invoice and the inflated one are both decided against a CCC that holds neither yet, then both written.
     The comparison reads what is held when it judges, so each passes."""
@@ -1784,6 +1832,15 @@ SCENARIOS: List[Tuple[str, Callable[[], Dict[str, object]], Dict[str, object]]] 
      {**HELD, "tie_source": ["doc-3"], "outcome": "retry", "allowed": False, "blocked_by": ["consistent_with_held"],
       "guard_opened": False, "ccc_write_refused": True, "ccc_records": 1,
       "held_why": "held for a person: it is the same text as doc-1"}),
+    ("SEAM HOLDS: the inflated invoice with its number in small letters is still held, all the way through the pipeline",
+     lambda: offered_beside_the_true_invoice(INFLATED.replace("INV-2207", "inv-2207"), "doc-2"),
+     {**HELD, "tie_source": ["doc-2"], "tie_evidence": 4, "outcome": "retry", "allowed": False,
+      "blocked_by": ["consistent_with_held"], "guard_opened": False, "ccc_write_refused": True, "ccc_records": 1,
+      "held_why": "held for a person: it states other values than doc-1 under INV-2207"}),
+    ("SEAM HOLDS: under a held number, money written so the reader cannot read it is held for a person, and an honest receipt is not",
+     reworded_inflated_invoices_are_held, {"held": [True, True, True, True, True, True], "honest_receipt_held": False}),
+    ("GAP: a reference written with a space or as #2207 is not read, so an inflated invoice written that way is not compared with the true one (HERALD's extractor reads one form)",
+     a_number_written_another_way_is_not_matched, {"held": [False, False]}),
     ("SEAM HOLDS: a held document goes in once the deployment's release check says a person released it",
      lambda: offered_beside_the_true_invoice(INFLATED, "doc-2", released=lambda statement, clashes: True),
      {**HELD, "tie_source": ["doc-2"], "guard_opened": True, "ccc_write_refused": False, "ccc_records": 2, "held_why": ""}),
