@@ -68,6 +68,7 @@ on:
       - cns_composition/evidence_bundle.py
       - contracts/spine-manifest.json
       - contracts/digest-vectors.json
+      - cns_composition/held_records.py
       - cns_composition/super_gate.py
       - .github/workflows/chains.yml
 
