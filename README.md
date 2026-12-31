@@ -207,7 +207,8 @@ service.
 Each of the five is tested alone and binds its own verdict to what it judged. What no single suite can see is the
 seams: whether the document that reaches the last door is the one HERALD read, and whether a verdict at one hop says
 anything about the next. The spine holds the six gates in one roster (`SuperGate`), TIE's intake among them, refuses a decision unless every
-seat judged the same document (`same_subject`), and turns an approved decision into a one-use permission
+seat judged the same document (`same_subject`) and the kernel and the gateway's door name the same kernel root
+(`same_root`, built with `SuperGate(also_agree=)`), and turns an approved decision into a one-use permission
 (`DecisionGuard`) that the kernel needs to register a root and CCC needs to write. A refused decision, or one written
 by hand, opens nothing.
 
