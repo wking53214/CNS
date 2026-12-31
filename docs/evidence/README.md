@@ -11,6 +11,7 @@ independently written repos and is absent from ordinary software.
 | `cns_map.py` | Generates `CNS_MAP.md`. `python cns_map.py OUT.md` |
 | `schema_test.py` | The prediction test, all four vocabulary stages, one command. `python schema_test.py /path/to/library > RESULTS.md` |
 | `spine-2026-11/` | Three dated snapshots from the spine work: a baseline report, a handoff attack matrix and a STACK-Kernel audit. Its README says what changed since. |
+| `RACE_SPINE_AUDIT_2026-10-30.md` | The first audit of the evidence spine, a dated record with a note at the top on what has been fixed since. |
 | `RESULTS.md` | Its output on 2026-09-11 (second run, see below): Table 1 and the words that carry the signal. |
 | `COLLISIONS.md` | The collision inventory: every definition behind a name that binds twice inside one repo, with its path, shape, whether other repos carry it, and a disposition. |
 | `collision_inventory.py` | Generates `COLLISIONS.md`. Imports its parsing and classification from `cns_map.py` so the two documents cannot disagree about what a class is. |
