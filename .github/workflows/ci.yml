@@ -11,6 +11,11 @@
 # across recent releases, and `pyproject.toml` promises support from 3.10.
 # A contract package that serializes differently depending on the
 # interpreter is not a contract.
+#
+# THE JOB NAMES ARE A SETTING TOO. The repository ruleset "Tests required" (Settings, Rules, Rulesets) blocks a
+# merge to main until these five checks pass, matched by exact name: test (py3.10), test (py3.11), test (py3.12),
+# test (py3.13) and packaging. Rename a job, or add or drop a Python version, and that list must change with it:
+# a name that no longer runs leaves every pull request waiting, and a new one is not required until it is added.
 name: ci
 
 on:
