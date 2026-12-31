@@ -214,6 +214,11 @@ one CCC already holds under the same reference number, or money that cannot be r
 (`DecisionGuard`) that the kernel needs to register a root and CCC needs to write. A refused decision, or one written
 by hand, opens nothing.
 
+Required before the held-document comparison runs for real: a way to release a held document. Nothing here lets a
+person do it; the only release is the check a caller passes in, and the script passes one only to show that it works, so
+a held document stays held. A release has to come from a named person, say who released it and why, and be kept with
+the record.
+
 The same approval also leaves the process. In the PORTABLE scenarios the roster signs its decision as a UAI-1
 message (`cns_interop`), and the kernel and CCC act on it through a `RemoteDecisionGuard` that holds only the
 roster's public identity, the identity it acts for and a shared ledger file, so a separate program can check the
