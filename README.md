@@ -219,6 +219,10 @@ person do it; the only release is the check a caller passes in, and the script p
 a held document stays held. A release has to come from a named person, say who released it and why, and be kept with
 the record.
 
+Not yet in the Spine library: the root comparison (`same_root`) and the held-document comparison are wired up in this
+repository's spine script, not in Spine. A system built from Spine's hand-offs and readers does not get either unless it
+adds them to its own roster. They are to move there when a system is built on Spine.
+
 The same approval also leaves the process. In the PORTABLE scenarios the roster signs its decision as a UAI-1
 message (`cns_interop`), and the kernel and CCC act on it through a `RemoteDecisionGuard` that holds only the
 roster's public identity, the identity it acts for and a shared ledger file, so a separate program can check the
