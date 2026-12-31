@@ -147,7 +147,7 @@ pin raw commit SHAs, which works, but nothing runs the test suite before a
 commit becomes pinnable, and nothing tells a consumer that a newer commit
 exists or whether it is safe.
 
-**Status:** CI (`.github/workflows/ci.yml`) and tags `v0.1.0` through `v2.3.0` now exist, and consumers pin tags. Whether the test job is a required check on `main` was not verified here.
+**Status:** CI (`.github/workflows/ci.yml`) and tags `v0.1.0` through `v2.3.0` now exist, and consumers pin tags. Since 2026-12-31 the four `test` jobs and `packaging` are required checks on `main` (the "Tests required" ruleset); a repository administrator can override it.
 
 For a package three repositories depend on, a push to `main` that breaks a
 contract is invisible until a consumer's own tests fail, and the README

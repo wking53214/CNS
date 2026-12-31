@@ -69,7 +69,7 @@ Figures marked *done* landed during this plan's execution.
 | repositories importing CNS | 3 | 3 | 4+ |
 | CNS modules with a consumer | 3 of 4 | 3 of 4 | 4 of 4 |
 | CI on 3.10-3.13 | none | **done**, green | green |
-| CI gating merges | none | reports only | required check |
+| CI gating merges | none | **done**, required check | required check |
 | annotations visible to consumers | no | **done** | yes |
 | tagged releases | 0 | **2** | 3+ |
 | public shape pinned against silent change | no | **done** | yes |
@@ -110,10 +110,10 @@ matrix was also run locally on all four interpreters before merge, which is
 how the public-shape snapshot was confirmed version-stable rather than
 assumed to be.
 
-One item remains, and it is a repository setting rather than code: the `test`
-job is not yet a **required status check** on `main`. Until it is, CI reports
-but does not gate, so a red commit can still land and be pinned. Settings,
-Branches, add a rule on `main`.
+The last item was a repository setting rather than code, and it is done: since
+2026-12-31 the four `test` jobs and `packaging` are **required status checks**
+on `main` (Settings, Rules, Rulesets, "Tests required"). CI now gates, so a
+red commit cannot land unless a repository administrator overrides the rule.
 
 The three consumer pin changes and the GSA-815 governance migration are
 prepared as patches under `docs/migrations/` and need applying in their own
