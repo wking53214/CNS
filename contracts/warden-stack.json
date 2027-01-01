@@ -2,10 +2,10 @@
   "schema": "warden-stack/1",
   "contract": "1",
   "repos": {
-    "ghost_tools": "f2ec2f19eaf33d59ee33b4b1cf78fd06288d34a0",
-    "SWIZZLE": "22af65bdd77fe1b6f9df92d97e923bbb076c9c9e",
-    "ASSAY": "38819b0d33e12b465131bc05b08eef1672ad7657",
-    "JUDGE": "536dcd89d10ccce1bed002883ec790be874a06d8",
-    "WARDEN": "b5f2b99f9e6cdc471cb4582964f5ea1dc63bbabf"
+    "ghost_tools": "6df7689912be4c449b023fc4839ef4031cefe014",
+    "SWIZZLE": "1567fb49ac07983905975f5cec13263f6193d68c",
+    "ASSAY": "7110b637d1590bfb73a7e515df01a1831bfb8f4a",
+    "JUDGE": "b97c9c889edf15edabcd197c5f672ec249408a6e",
+    "WARDEN": "e777d6504f966604eea4fc1077a526567736250b"
   }
 }
